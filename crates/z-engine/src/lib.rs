@@ -132,9 +132,6 @@ impl Parameters for Network {
 
     fn activation_height(&self, nu: NetworkUpgrade) -> Option<BlockHeight> {
         match self {
-            // ZIP 259 finalized this after the pinned Common 2.2.0 release.
-            // Keep the application-owned schedule current without mixing crypto crates.
-            Self::Mainnet if nu == NetworkUpgrade::Nu7 => Some(BlockHeight::from_u32(3_543_405)),
             Self::Mainnet => ZcashNetwork::MainNetwork.activation_height(nu),
             Self::Testnet => ZcashNetwork::TestNetwork.activation_height(nu),
             // Must match `infra/compose/regtest/zebra.toml`.
@@ -150,6 +147,7 @@ impl Parameters for Network {
                 | NetworkUpgrade::Nu6_2 => Some(BlockHeight::from_u32(2)),
                 NetworkUpgrade::Nu6_3 => Some(BlockHeight::from_u32(regtest_nu6_3_height())),
                 NetworkUpgrade::Nu7 => regtest_nu7_height().map(BlockHeight::from_u32),
+                NetworkUpgrade::Nu8 => None,
             },
         }
     }
@@ -792,6 +790,16 @@ pub fn crypto_smoke() -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nu8_public_schedule_matches_common() {
+        for (network, activation) in [(Network::Mainnet, 3_685_000), (Network::Testnet, 4_726_000)]
+        {
+            assert_eq!(network.consensus_branch_id(activation - 1), 0x7719_0ad9);
+            assert_eq!(network.consensus_branch_id(activation), 0x42e1_3092);
+            assert_eq!(network.consensus_branch_id(activation + 1), 0x42e1_3092);
+        }
+    }
 
     #[test]
     fn nu7_public_schedule_matches_common() {

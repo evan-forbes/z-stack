@@ -26,14 +26,10 @@ python3 scripts/license-inventory.py --check
 
 The generator is offline and fails for unaudited missing texts. Supplemental
 texts in `licenses/upstream` come from pinned sources listed in `sources.json`.
-Some published crates omit legal files. PCZT originates in zcash/librustzcash;
-Zakura vendors it and publishes `zakura-pczt`. The rc3 crate declares
-MIT OR Apache-2.0. We retain the original root license texts from the exact
-librustzcash revision vendored for that release, including its copyright notices.
-These texts and pinned provenance ship in every SDK archive. Missing legal files
-in an upstream archive are a packaging defect, not a request for a new license
-grant. [The upstream fix](upstream/PCZT-LICENSE-PACKAGING.md) remains open; retain
-our fallback until a compatible published crate includes the correct files.
+Some published crates omit legal files. The PCZT rc.2 archive includes its license files.
+The inventory uses the retained SPDX CC0-1.0 text for `zakura-filters` and
+the retained SPDX Apache-2.0 text for `zakura-pq-keys` and `zakura-orchard-legacy`.
+These packages declare those licenses but omit the texts from their archives.
 
 The inventory does not cover a separately distributed native executable or
 desktop app. Those have additional dependencies, including MPL-2.0 components,

@@ -401,7 +401,7 @@ async fn streamed_first_note_refreshes_before_and_after_prefix_boundary() {
     for receive_index in [100, 400] {
         let mut db = empty_scan_db();
         let ufvks = selective_scan::AccountUfvks::from([(account, ufvk.clone())]);
-        let context = selective_scan::TrialContext::new(ufvks.clone(), Nullifiers::empty());
+        let context = selective_scan::TrialContext::new(ufvks.clone(), Nullifiers::empty()).unwrap();
         let scanned = Arc::new(AtomicU32::new(0));
         let mut blocks: Vec<_> = (8_001..=9_000).map(compact_at).collect();
         pay_orchard(&mut blocks[receive_index], &ufvk);
@@ -479,7 +479,7 @@ async fn streamed_retry_replaces_a_stale_note_free_prefix() {
     )]);
     let mut original: Vec<_> = (1..=1_000).map(compact_at).collect();
     crate::scan::ensure_compact_chain_metadata(&mut original, 0, 0, 0);
-    let context = selective_scan::TrialContext::new(ufvks, Nullifiers::empty());
+    let context = selective_scan::TrialContext::new(ufvks, Nullifiers::empty()).unwrap();
     let prefix_job = spawn_streamed_trial(
         ZNetwork::Regtest,
         context
@@ -589,7 +589,7 @@ fn trial_cache_refreshes_only_after_committed_receipts_and_spends() {
     let mut context = selective_scan::TrialContext::new(
         selective_scan::load_ufvks(&db).unwrap(),
         selective_scan::load_nullifiers(&db).unwrap(),
-    );
+    ).unwrap();
     let mut offload = NativeOffload::new(0, 0, 0);
     let scanned = Arc::new(AtomicU32::new(0));
     let mut cached = None;

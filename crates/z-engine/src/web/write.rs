@@ -112,7 +112,7 @@ impl WebWallet {
     /// A hardware account never spends with a seed, so only its exact UFVK
     /// identifies it.
     fn identifies_account(&self, ufvk: &UnifiedFullViewingKey) -> Result<bool, String> {
-        if ufvk.encode(&self.network) == self.ufvk() {
+        if ufvk.encode(&self.network).map_err(|e| e.to_string())? == self.ufvk() {
             return Ok(true);
         }
         if self.hardware.is_some() {
@@ -257,30 +257,6 @@ impl InputSource for WebWallet {
             }
         }
         Ok(None)
-    }
-
-    fn anchor_computable(
-        &self,
-        protocol: ShieldedPool,
-        height: BlockHeight,
-    ) -> Result<bool, Self::Error> {
-        let tree = match protocol {
-            ShieldedPool::Sapling => {
-                return Ok(self
-                    .sapling_tree
-                    .store()
-                    .get_checkpoint(&height)
-                    .map_err(|e| format!("{e:?}"))?
-                    .is_some())
-            }
-            ShieldedPool::Ironwood => &self.ironwood_tree,
-            _ => &self.orchard_tree,
-        };
-        Ok(tree
-            .store()
-            .get_checkpoint(&height)
-            .map_err(|e| format!("{e:?}"))?
-            .is_some())
     }
 
     fn select_spendable_notes(
@@ -579,7 +555,7 @@ impl WebWallet {
         use zcash_keys::encoding::AddressCodec;
         let encoded = addr.encode(&self.network);
         if let Ok(ufvk) = self.decode_ufvk() {
-            if let Some(tpk) = ufvk.transparent() {
+            if let Some(tpk) = ufvk.p2pkh() {
                 let ext_hi = self.next_transparent_diversifier.saturating_add(32).max(32);
                 for i in 0..=ext_hi {
                     let Some(idx) = NonHardenedChildIndex::from_index(i) else {
@@ -660,10 +636,7 @@ impl WebWallet {
         // Include reserved ephemeral addresses so stranded step-0 funds can be shielded back.
         if self.next_ephemeral_index > 0 {
             if let Ok(ufvk) = self.decode_ufvk() {
-                if let Some(eph_ivk) = ufvk
-                    .transparent()
-                    .and_then(|t| t.derive_ephemeral_ivk().ok())
-                {
+                if let Some(eph_ivk) = ufvk.p2pkh().and_then(|t| t.derive_ephemeral_ivk().ok()) {
                     for i in 0..self.next_ephemeral_index {
                         if let Some(idx) = NonHardenedChildIndex::from_index(i) {
                             if let Ok(addr) = eph_ivk.derive_ephemeral_address(idx) {
@@ -774,7 +747,7 @@ impl WalletRead for WebWallet {
             return Ok(None);
         }
         match Address::decode(&self.network, self.unified_address()) {
-            Some(Address::Unified(ua)) => Ok(Some(ua)),
+            Some(Address::Unified(ua)) => Ok(Some(*ua)),
             _ => Ok(None),
         }
     }
@@ -995,10 +968,7 @@ impl WalletRead for WebWallet {
             return Ok(HashMap::new());
         }
         let ufvk = self.decode_ufvk().map_err(|e| e.to_string())?;
-        let Some(eph_ivk) = ufvk
-            .transparent()
-            .and_then(|t| t.derive_ephemeral_ivk().ok())
-        else {
+        let Some(eph_ivk) = ufvk.p2pkh().and_then(|t| t.derive_ephemeral_ivk().ok()) else {
             return Ok(HashMap::new());
         };
         let used: HashSet<&str> = if exclude_used {
@@ -1324,7 +1294,7 @@ impl WalletWrite for WebWallet {
         let ua = self.next_unified_address().map_err(|e| e.to_string())?;
         match Address::decode(&self.network, &ua) {
             Some(Address::Unified(u)) => Ok(Some((
-                u,
+                *u,
                 DiversifierIndex::from(self.next_diversifier.saturating_sub(1)),
             ))),
             _ => Ok(None),
@@ -1804,7 +1774,7 @@ impl WalletWrite for WebWallet {
         }
         let ufvk = self.decode_ufvk().map_err(|e| e.to_string())?;
         let eph_ivk = ufvk
-            .transparent()
+            .p2pkh()
             .ok_or_else(|| "account has no transparent viewing key".to_string())?
             .derive_ephemeral_ivk()
             .map_err(|e| format!("ephemeral ivk: {e}"))?;
@@ -1858,7 +1828,7 @@ impl WalletWrite for WebWallet {
         }
         let ufvk = self.decode_ufvk().map_err(|e| e.to_string())?;
         let tpk = ufvk
-            .transparent()
+            .p2pkh()
             .ok_or_else(|| "account has no transparent viewing key".to_string())?;
         let mut out = Vec::with_capacity(n);
         let mut next = self.next_internal_taddr_index;

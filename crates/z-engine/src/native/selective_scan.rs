@@ -139,14 +139,14 @@ struct ScanIdentity {
 }
 
 impl ScanIdentity {
-    fn new(ufvks: &AccountUfvks, nfs: &Nullifiers<AccountUuid>) -> Self {
-        Self::with_keys(
+    fn new(ufvks: &AccountUfvks, nfs: &Nullifiers<AccountUuid>) -> Result<Self> {
+        Ok(Self::with_keys(
             ufvks
                 .iter()
-                .map(|(id, key)| (*id, key.encode(&ZNetwork::Mainnet)))
-                .collect(),
+                .map(|(id, key)| Ok((*id, key.encode(&ZNetwork::Mainnet)?)))
+                .collect::<Result<_>>()?,
             nfs,
-        )
+        ))
     }
 
     fn with_keys(ufvks: BTreeMap<AccountUuid, String>, nfs: &Nullifiers<AccountUuid>) -> Self {
@@ -195,13 +195,13 @@ pub(super) struct TrialContext {
 }
 
 impl TrialContext {
-    pub(super) fn new(ufvks: AccountUfvks, nullifiers: Nullifiers<AccountUuid>) -> Self {
-        Self {
-            identity: Arc::new(ScanIdentity::new(&ufvks, &nullifiers)),
+    pub(super) fn new(ufvks: AccountUfvks, nullifiers: Nullifiers<AccountUuid>) -> Result<Self> {
+        Ok(Self {
+            identity: Arc::new(ScanIdentity::new(&ufvks, &nullifiers)?),
             ufvks: Arc::new(ufvks),
             keys: Arc::new(std::sync::OnceLock::new()),
             nullifiers: Arc::new(nullifiers),
-        }
+        })
     }
 
     fn keys(&self) -> &NativeScanningKeys {
@@ -594,7 +594,7 @@ pub(super) fn scan_batch(
     scanned_tick: Option<&std::sync::atomic::AtomicU32>,
 ) -> Result<std::result::Result<(u32, ChainState), Continuity>> {
     let ufvks = load_ufvks(db)?;
-    let context = TrialContext::new(ufvks, load_nullifiers(db)?);
+    let context = TrialContext::new(ufvks, load_nullifiers(db)?)?;
     let input = context.snapshot(db, blocks)?;
     let decrypted = decrypt_owned(
         network,
@@ -1006,7 +1006,8 @@ pub(super) fn flush_remaining(
             let current = ScanIdentity::new(
                 &wdb.get_unified_full_viewing_keys()?,
                 &Nullifiers::unspent(wdb)?,
-            );
+            )
+            .map_err(|_| changed_scan_inputs())?;
             if expected.as_ref() != &current {
                 return Err(changed_scan_inputs());
             }
@@ -1091,7 +1092,8 @@ fn persist(
             // than publishing stale relevance decisions.
             let current_keys = wdb.get_unified_full_viewing_keys()?;
             let current_nfs = Nullifiers::unspent(wdb)?;
-            let identity = ScanIdentity::new(&current_keys, &current_nfs);
+            let identity = ScanIdentity::new(&current_keys, &current_nfs)
+                .map_err(|_| changed_scan_inputs())?;
             if read_fences
                 .iter()
                 .any(|expected| expected.as_ref() != &identity)

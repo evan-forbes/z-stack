@@ -57,7 +57,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/zakura.tar.gz" -C "$RUNNER_TEMP/zakura" ./bin/zakurad
           docker run --rm z-stack-zaino:candidate --version
           docker run --rm --entrypoint /bin/sh z-stack-zaino:candidate -c 'test "$(id -u)" != 0; cd /usr/share/z-stack-zaino; sha256sum --check SHA256SUMS'
-          rustup toolchain install 1.91 --profile minimal
+          rustup toolchain install 1.97 --profile minimal
           node scripts/regtest-native.mjs up
       - name: Cache the native acceptance build
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
@@ -66,9 +66,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target/container-acceptance
-          key: nu7-native-linux-x64-1.91-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('crates/z-engine/**', 'vendor/zakura/**') }}
+          key: nu7-native-linux-x64-1.97-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('crates/z-engine/**', 'vendor/zakura/**') }}
           restore-keys: |
-            nu7-native-linux-x64-1.91-${{ hashFiles('Cargo.lock') }}-
+            nu7-native-linux-x64-1.97-${{ hashFiles('Cargo.lock') }}-
       - name: Funded acceptance before and after NU7
         env:
           Z_STACK_REGTEST: '1'

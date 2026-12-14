@@ -34,8 +34,9 @@ block hashes, previous hashes and transaction IDs use protocol order.
 The pinned compact schema has no Sprout fields. Retaining old heights and their
 transparent effects does not add Sprout wallet scanning. The pinned Mainnet
 schedule activates Sapling at 419200, NU5 at 1687104 and NU6.3 at 3428143. V6 and
-Ironwood are valid from NU6.3. Mainnet NU7 is a separate unset activation in this
-pin. Pool data follows the pinned native parser, not an inferred schedule.
+Ironwood are valid from NU6.3. Common schedules mainnet NU7 at 3,543,405 and
+NU8 at 3,685,000. The parser accepts v6 payments and v7 coinbases under NU8.
+Compact transparent fields cover legacy inputs and outputs only.
 
 Each checkpoint retains separate Sapling, Orchard and Ironwood frontiers. The
 compiler appends every accepted commitment in transaction order. Every block's
@@ -72,7 +73,7 @@ they are not public checkpoint import APIs or actual Mainnet qualification.
 Run them with:
 
 ```sh
-cargo +1.91.0 test --locked -p z-engine --features native --lib native::compact_prefill -- --test-threads=2
+cargo +1.97.0 test --locked -p z-engine --features native --lib native::compact_prefill -- --test-threads=2
 ```
 
 The existing accepted-window tests must remain green. SDK distribution still

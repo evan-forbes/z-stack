@@ -123,7 +123,7 @@ fn discovery_queue_decodes(conn: &rusqlite::Connection) -> bool {
     }
 }
 
-/// `query_type = 1` is enhancement on the pinned `zakura-client-sqlite` 0.1.0-rc7.
+/// `query_type = 1` is enhancement on the pinned `zakura-client-sqlite` 0.2.0-rc.2.
 /// Private queues keep that build's protected-route predicate, because those
 /// jobs do not run without it. A protected transaction's ordinary retrieval
 /// counts only when loopback sync will run it. Otherwise it would leave an

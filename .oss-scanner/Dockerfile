@@ -1,6 +1,6 @@
 # OSS Scanner build for z-stack. Built with the repo as context; network is cut after this build,
 # so everything tests need is fetched here.
-FROM rust:1.91-bookworm
+FROM rust:1.97-bookworm
 ENV DEBIAN_FRONTEND=noninteractive \
     CARGO_TERM_COLOR=never \
     RUSTFLAGS="-C force-frame-pointers=yes" \
@@ -17,7 +17,7 @@ RUN curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-l
 
 COPY . /src
 WORKDIR /src
-RUN rustup show active-toolchain || rustup toolchain install 1.91 --profile minimal --target wasm32-unknown-unknown
+RUN rustup show active-toolchain || rustup toolchain install 1.97 --profile minimal --target wasm32-unknown-unknown
 
 # Rust: engine (native + PIR features), transparent PIR, enhance PIR, wasm bindings.
 # z-desktop (GPUI app) is skipped; it is a UI shell over z-engine.

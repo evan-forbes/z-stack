@@ -1427,7 +1427,7 @@ impl NativeWallet {
             .map_err(|e| EngineError::WalletDb(format!("address: {e:?}")))?
             .0
             .encode(&network);
-        let ufvk_str = ufvk.encode(&network);
+        let ufvk_str = ufvk.encode(&network)?;
 
         if let Some(source) = source {
             source.enroll(&paths.root)?;
@@ -1660,7 +1660,7 @@ impl NativeWallet {
             .map_err(|e| EngineError::WalletDb(format!("address: {e:?}")))?
             .0
             .encode(&network);
-        let ufvk_str = ufvk.encode(&network);
+        let ufvk_str = ufvk.encode(&network)?;
 
         if let Some(source) = source {
             source.enroll(&paths.root)?;
@@ -2093,7 +2093,7 @@ impl NativeWallet {
             .map_err(|e| EngineError::WalletDb(format!("get_account: {e}")))?
             .ok_or(EngineError::NoAccount)?;
         let ufvk = account.ufvk().ok_or(EngineError::NoAccount)?;
-        Ok(ufvk.encode(&self.network))
+        Ok(ufvk.encode(&self.network)?)
     }
 
     pub fn set_unlock_policy(&mut self, policy: UnlockPolicy) -> Result<()> {
@@ -2812,6 +2812,8 @@ impl NativeWallet {
                 legacy.orchard().cloned(),
                 legacy.sapling().cloned(),
                 None,
+                legacy.expiry_height(),
+                legacy.expiry_time(),
             ) {
                 return Ok(stripped.encode(&self.network));
             }
@@ -5255,7 +5257,7 @@ mod tests {
     /// `restore_ufvk_with_birthday` imports it), and not to another seed.
     #[test]
     fn orchard_only_ufvk_account_is_found_by_its_seed_ufvk() {
-        use zcash_address::unified::{Encoding, Fvk, Ufvk};
+        use zcash_address::unified::{Encoding, Fvk, Revision, Ufvk, Uitem};
         let seed_ufvk = |phrase: &str| {
             let seed = bip39::Mnemonic::parse_normalized(phrase)
                 .unwrap()
@@ -5269,9 +5271,14 @@ mod tests {
         );
         let orchard_only = UnifiedFullViewingKey::decode(
             &ZNetwork::Regtest,
-            &Ufvk::try_from_items(vec![Fvk::Orchard(full.orchard().unwrap().to_bytes())])
-                .unwrap()
-                .encode(&zcash_protocol::consensus::NetworkType::Regtest),
+            &Ufvk::try_from_items(
+                Revision::R0,
+                vec![Uitem::Data(Fvk::Orchard(
+                    full.orchard().unwrap().to_bytes(),
+                ))],
+            )
+            .unwrap()
+            .encode(&zcash_protocol::consensus::NetworkType::Regtest),
         )
         .unwrap();
         let dir = tempfile::tempdir().unwrap();
@@ -5797,7 +5804,7 @@ mod tests {
             .unwrap(),
             NativeWallet::restore_ufvk(
                 &root,
-                &ufvk.encode(&ZNetwork::Regtest),
+                &ufvk.encode(&ZNetwork::Regtest).unwrap(),
                 ZNetwork::Regtest,
                 Some(server),
                 1,

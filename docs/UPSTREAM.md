@@ -9,41 +9,46 @@ Zakura and upstream Orchard implementations in one wallet.
 
 | Rust key | Published package | Pin | Owner |
 | --- | --- | --- | --- |
-| `orchard` | `zakura-orchard` | `=2.2.0` | workspace |
-| `zcash_keys` | `zakura-keys` | `=2.2.0` | workspace |
-| `zcash_primitives` | `zakura-primitives` | `=2.2.0` | workspace |
-| `zcash_proofs` | `zakura-proofs` | `=2.2.0` | workspace, optional native proving |
-| `zcash_client_backend` | `zakura-client-backend` | `0.1.0-rc7` | workspace |
-| `zcash_client_sqlite` | `zakura-client-sqlite` | `0.1.0-rc7` | workspace, native |
-| `pczt` | `zakura-pczt` | `0.1.0-rc4` | workspace, hardware/native |
-| `sapling` | `zakura-sapling-crypto` | `=2.2.0` | z-engine |
-| `jubjub` | `zakura-jubjub` | `=2.2.0` | z-engine, patched |
-| `bls12_381` | `zakura-bls12-381` | `=2.2.0` | z-engine, patched |
-| transitive pasta fields | `zakura-pasta-curves` | `2.2.0` | patched |
-| `zcash_protocol` | `zakura-protocol` | `=2.2.0` | z-engine |
-| `zcash_address` | `zakura-address` | `=2.2.0` | z-engine |
-| `transparent` | `zakura-transparent` | `=2.2.0` | z-engine |
+| `orchard` | `zakura-orchard` | `=7.0.0` | workspace |
+| `zcash_keys` | `zakura-keys` | `=7.0.0` | workspace |
+| `zcash_primitives` | `zakura-primitives` | `=7.0.0` | workspace |
+| `zcash_proofs` | `zakura-proofs` | `=7.0.0` | workspace, optional native proving |
+| `zcash_client_backend` | `zakura-client-backend` | `0.2.0-rc.2` | workspace |
+| `zcash_client_sqlite` | `zakura-client-sqlite` | `0.2.0-rc.2` | workspace, native |
+| `pczt` | `zakura-pczt` | `0.2.0-rc.2` | workspace, hardware/native |
+| `sapling` | `zakura-sapling-crypto` | `=7.0.0` | z-engine |
+| `jubjub` | `zakura-jubjub` | `=7.0.0` | z-engine, patched |
+| `bls12_381` | `zakura-bls12-381` | `=7.0.0` | z-engine, patched |
+| transitive pasta fields | `zakura-pasta-curves` | `7.0.0` | patched |
+| `zcash_protocol` | `zakura-protocol` | `=7.0.0` | z-engine |
+| `zcash_address` | `zakura-address` | `=7.0.0` | z-engine |
+| `zcash_note_encryption` | `zakura-note-encryption` | `=7.0.0` | z-engine |
+| `zcash_script` | `zakura-zcash-script` | `=0.0.4` | z-engine |
+| `shardtree` | `zcashlabs-shardtree` | `=0.7.2` | z-engine |
+| `transparent` | `zakura-transparent` | `=7.0.0` | z-engine |
 
 `Cargo.lock` fixes resolved versions for this application workspace. The manifest
 is the compatibility policy; the lockfile is the full dependency graph. Review
 both on a bump. Source projects: [Zakura Common](https://github.com/zakura-core/common)
 and [wallet libraries](https://github.com/zakura-core/wallet-libraries).
 
-## NU7 consensus
+## NU8 consensus
 
-The pinned Common 2.2.0 schedule activates NU7 on testnet at **4,465,026**,
-with branch ID `0x77190ad9`. Its Mainnet activation was still unscheduled.
-The application-owned `z_engine::Network` now supplies the finalized Mainnet
-activation at **3,543,405**, as specified in
-[ZIP 259](https://github.com/zcash/zips/blob/main/zips/zip-0259.md).
-The existing NU7 transaction and Orchard implementations remain in the pinned
-crates. No cryptographic implementation or dependency family changes.
-Remove this schedule override when upgrading the complete Common/wallet family
-to a release that includes the finalized schedule. Browser spending compares
-the Rust-selected branch with light-server metadata before proving and again
-before submission; mismatches stop without broadcasting.
-Do not replace protocol, address or transparent aliases with upstream crates:
-similarly named types from another release can carry a different schedule.
+Common 7.0.0 supplies both public schedules, including the finalized NU7 height.
+[Zakura 1.10.0](https://github.com/zakura-core/zakura/releases/tag/v1.10.0)
+activates NU8 at mainnet height **3,685,000**. Testnet activates NU8 at
+**4,726,000**. A wallet at the preceding tip builds its next ordinary v6 payment
+with branch ID `0x42e13092`. This update does not add Bonsai payment creation.
+The browser compares the server branch at the tip with the engine schedule.
+It checks the next block separately before it proves or submits a payment.
+
+Common 7 can read older transactions but only proves Orchard spends from
+NU6.3 onward. For funded regtest sends, activate NU6.3 on the validator and
+set the same height in the wallet. The local fixtures do not schedule NU8.
+
+The native SQLite backend applies wallet-libraries migrations on open.
+Back up the database before upgrading. Earlier clients may refuse to open it.
+Recreate outstanding hardware signing requests that include Sapling spends.
 
 [Zakura 1.6.0](https://github.com/zakura-core/zakura/releases/tag/v1.6.0)
 implements the corresponding validator rules. NU7 uses a 25-second target
@@ -69,7 +74,7 @@ Local mainnet checks with Zakura 1.6.0 and Zaino 0.10.1 found that
 `GetBlock` at that height and `GetTreeState` by its block hash succeeded.
 The returned tree state matched the requested height, network and display-order
 block hash. This is a server selector compatibility issue, independent of the
-pinned `zakura-client-backend` 0.1.0-rc7 parser.
+pinned `zakura-client-backend` 0.2.0-rc.2 parser.
 
 `z-engine` handles this in `native/tree_state.rs`, without patching upstream
 crates or selecting another endpoint. It first requests the exact height. On an
@@ -124,8 +129,8 @@ These crates are not currently a registry distribution from z-stack.
 | `zakura-bls12-381` | `util.rs`, `scalar.rs`, `wasm32.rs`, `lib.rs` | same optimization for the scalar field |
 | `zakura-jubjub` | `util.rs` | wasm32 multiply-accumulate |
 
-Baseline: published **2.2.0** archives from
-`zakura-core/common` at `b6cf4cefe38fdccc6d2b0dc868f7d6ef01683413`.
+Baseline: published **7.0.0** archives from
+`zakura-core/common` at `fd65a9512b45628f79444fb87f53cb1df1ac9933`.
 Original patch revision: `05110ed3d95f0d005256348fc7652719a3b52b4c`.
 All three retain MIT/Apache-2.0 licenses and copyright notices. Arithmetic
 selection is gated on `target_arch = "wasm32"`; native production code is unchanged.
@@ -177,9 +182,9 @@ vendored tree without updating its reproducible patch.
 | Older Zaino `GetSubtreeRoots` protocols lack `ironwood = 2`. Ironwood subtree support depends on the server version and network. | Native sync requests Ironwood roots except on regtest. An InvalidArgument answer still becomes an empty stream in `LwdChannel`. `Z_STACK_SKIP_IRONWOOD_SUBTREES=1\|0` overrides this. The web pipe decides from its `--network` too, and the WASM client requests Ironwood roots except on regtest. |
 | Zaino 0.10.0 `GetSubtreeRoots` calls `getblock` (verbosity 1) once per root, one at a time, under a 30 s × 4 stream deadline. On an archive node that is 0.2–1.5 s per historical root, so a request for every root from shard 0 on mainnet never completes. | Native requests roots from the scan-start shard, in small concurrent pages delivered in order, and waits at most 2 s once the scan is done. Worth an upstream Zaino fix: only the completing height and root are needed, and the validator's `z_getsubtreesbyindex` already returns both in milliseconds. |
 | Zaino 0.8/0.10 regtest `SendTransaction` on local fixtures (`InternalServerError: error receiving data from backing node`) | On regtest, `NativeWallet` submits via Zebra `sendrawtransaction` (`LightServer::zebra_rpc_url`). The funded browser fixture uses the same guarded validator fallback; LWD submit remains the path for remote servers. |
-| `zakura-client-sqlite` 0.1.0-rc7 `FsBlockDb` lacks `BlockCache` | `FsBlockCache` in `z-engine` (`wallet-data/blocks/*.pb`) |
+| `zakura-client-sqlite` 0.2.0-rc.2 `FsBlockDb` lacks `BlockCache` | `FsBlockCache` in `z-engine` (`wallet-data/blocks/*.pb`) |
 | sqlite orchard feature omits `pczt/io-finalizer` needed by migration | We enable `pczt` features ourselves for unification |
-| Common packages share the **2.2.0** release | Wallet backend/sqlite rc7 and PCZT rc4 use the same Common family. Native enhancement and status queues are separate; private-routed work is never sent through a public transport. |
+| Common packages share the **7.0.0** release | Wallet backend, SQLite and PCZT rc.2 use the same Common family. Native enhancement and status queues are separate; private-routed work is never sent through a public transport. |
 | `zakura-client-memory` is crates.io-reserved `0.0.0` | WASM uses `z-engine::web` snapshot + `scan_block` + in-memory shardtrees / `WalletWrite`. Do **not** take crates.io `zcash_client_memory` (upstream orchard). Swap the store when Zakura publishes the memory backend. |
 
 Native selective shard scanning uses public `zakura-client-backend::data_api::ll::wallet::put_blocks_rows` (notes/txs) then hashes only birthday, marked, and tip shards. Not a fork.

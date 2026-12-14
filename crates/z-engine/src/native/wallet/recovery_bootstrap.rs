@@ -251,8 +251,12 @@ impl NativeWallet {
                 .get_account(accounts[0])
                 .map_err(|_| refused())?
                 .ok_or_else(refused)?;
-            if account.ufvk().map(|key| key.encode(&ZNetwork::Regtest))
-                != Some(expected.encode(&ZNetwork::Regtest))
+            if account
+                .ufvk()
+                .map(|key| key.encode(&ZNetwork::Regtest))
+                .transpose()
+                .map_err(|_| refused())?
+                != Some(expected.encode(&ZNetwork::Regtest).map_err(|_| refused())?)
             {
                 return Err(refused());
             }
@@ -273,7 +277,7 @@ impl NativeWallet {
             birthday_height: 1,
             account_index,
             validator_rpc: None,
-            ufvk: Some(ufvk.encode(&ZNetwork::Regtest)),
+            ufvk: Some(ufvk.encode(&ZNetwork::Regtest)?),
             view_only: false,
             unlock_policy: auth.unlock_policy,
             os_unlock: auth.windows_credential,

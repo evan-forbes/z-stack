@@ -73,7 +73,7 @@ pub(crate) fn pay_orchard(block: &mut CompactBlock, ufvk: &UnifiedFullViewingKey
         builder::{Builder, BundleType},
         bundle::BundleVersion,
     };
-    let version = BundleVersion::orchard_v2();
+    let version = BundleVersion::orchard_v3();
     let mut builder = Builder::new(
         BundleType::DEFAULT,
         version,
@@ -82,7 +82,8 @@ pub(crate) fn pay_orchard(block: &mut CompactBlock, ufvk: &UnifiedFullViewingKey
     )
     .unwrap();
     builder
-        .add_output(
+        .add_change_output(
+            ufvk.orchard().unwrap().clone(),
             None,
             ufvk.orchard()
                 .unwrap()
@@ -252,7 +253,7 @@ fn context_reuses_keys_and_nullifiers_and_skips_empty_key_setup() {
     let mut context = TrialContext::new(
         AccountUfvks::from([(AccountUuid::default(), test_ufvk(7))]),
         Nullifiers::empty(),
-    );
+    ).unwrap();
     let empty: Vec<_> = (1..=8).map(compact_at).collect();
     let old = context.clone();
     trial_decrypt(
@@ -349,7 +350,7 @@ fn coalesced_adjacent_active_runs_persist_real_notes_and_witnesses() {
         )
         .unwrap();
     db.update_chain_tip(12.into()).unwrap();
-    let context = TrialContext::new(load_ufvks(&db).unwrap(), load_nullifiers(&db).unwrap());
+    let context = TrialContext::new(load_ufvks(&db).unwrap(), load_nullifiers(&db).unwrap()).unwrap();
     let mut blocks: Vec<_> = (1..=12).map(compact_at).collect();
     for height in [2, 6, 7, 11] {
         pay_orchard(&mut blocks[height - 1], &test_ufvk(7));
@@ -535,7 +536,7 @@ fn fixed_public_memo_metadata_is_bounded_for_empty_native_scan() {
     db.create_account("fixed metadata", &secrecy::SecretVec::new(vec![7; 32]), &AccountBirthday::from_parts(empty_state(0), None), None).unwrap();
     db.update_chain_tip(1003.into()).unwrap();
     let blocks: Vec<_> = (1..=1003).map(compact_at).collect();
-    let context = TrialContext::new(load_ufvks(&db).unwrap(), load_nullifiers(&db).unwrap());
+    let context = TrialContext::new(load_ufvks(&db).unwrap(), load_nullifiers(&db).unwrap()).unwrap();
     let batch = decrypt_owned(ZNetwork::Regtest, context.snapshot(&db, &blocks).unwrap(), empty_state(0), 1.into(), blocks, None).unwrap().unwrap();
     let mut offload = NativeOffload::new(0, 0, 0);
     persist_batch(&mut db, batch, &mut offload).unwrap();

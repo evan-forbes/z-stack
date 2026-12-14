@@ -383,7 +383,7 @@ pub fn account_from_mnemonic(
         network,
         account_index,
         unified_address: ua.encode(&network),
-        ufvk: ufvk.encode(&network),
+        ufvk: ufvk.encode(&network)?,
         transparent_address,
     })
 }
@@ -431,7 +431,7 @@ pub fn account_from_ufvk(
         network,
         account_index,
         unified_address: ua.encode(&network),
-        ufvk: ufvk.encode(&network),
+        ufvk: ufvk.encode(&network)?,
         transparent_address,
     })
 }
@@ -462,7 +462,7 @@ pub fn derived_ufvk_covers(network: Network, derived: &str, stored: &str) -> Res
 /// transparent item is covered by nothing.
 pub fn ufvk_covers(derived: &UnifiedFullViewingKey, stored: &UnifiedFullViewingKey) -> bool {
     let has_known_item =
-        stored.orchard().is_some() || stored.sapling().is_some() || stored.transparent().is_some();
+        stored.orchard().is_some() || stored.sapling().is_some() || stored.p2pkh().is_some();
     has_known_item && derived.subsumes_ufvk(stored)
 }
 
@@ -707,12 +707,13 @@ mod tests {
 
     #[test]
     fn ufvk_covers_needs_every_stored_item() {
-        use zcash_address::unified::{Encoding, Fvk, Ufvk};
+        use zcash_address::unified::{Encoding, Fvk, Revision, Ufvk, Uitem};
         use zcash_protocol::consensus::NetworkType;
         let decode = |items: Vec<Fvk>| {
-            let encoded = Ufvk::try_from_items(items)
-                .unwrap()
-                .encode(&NetworkType::Regtest);
+            let encoded =
+                Ufvk::try_from_items(Revision::R0, items.into_iter().map(Uitem::Data).collect())
+                    .unwrap()
+                    .encode(&NetworkType::Regtest);
             UnifiedFullViewingKey::decode(&Network::Regtest, &encoded).unwrap()
         };
         let key = |phrase: &str| {

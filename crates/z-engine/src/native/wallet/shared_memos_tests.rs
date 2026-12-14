@@ -194,7 +194,8 @@ fn scanned_fixture(private_only: bool, public_memo: &str, sparse: bool, enrolled
             complete_decrypted, decrypt_owned, flush_remaining, load_nullifiers, load_ufvks,
             persist_batch, NativeOffload, TrialContext,
         };
-        let context = TrialContext::new(load_ufvks(&db).unwrap(), load_nullifiers(&db).unwrap());
+        let context =
+            TrialContext::new(load_ufvks(&db).unwrap(), load_nullifiers(&db).unwrap()).unwrap();
         let selected: Vec<_> = blocks
             .iter()
             .filter(|b| b.height >= u64::from(BIRTHDAY))

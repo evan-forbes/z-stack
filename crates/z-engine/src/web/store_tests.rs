@@ -1168,7 +1168,7 @@ fn ironwood_memo_transaction(sender: &WebWallet, recipient: &WebWallet, memo: &s
     shielded_memo_transaction(sender, recipient, memo, 50_000, true)
 }
 
-#[cfg(feature = "native")]
+#[cfg(any(feature = "native", feature = "transparent-inputs"))]
 pub(crate) fn shielded_memo_transaction(
     sender: &WebWallet,
     recipient: &WebWallet,
@@ -1187,7 +1187,7 @@ pub(crate) fn shielded_memo_transaction(
     let version = if ironwood {
         BundleVersion::ironwood_v3()
     } else {
-        BundleVersion::orchard_v2()
+        BundleVersion::orchard_v3()
     };
     let mut builder = Builder::new(
         BundleType::Transactional {
@@ -1201,8 +1201,11 @@ pub(crate) fn shielded_memo_transaction(
     .unwrap();
     let mut memo_bytes = [0; 512];
     memo_bytes[..memo.len()].copy_from_slice(memo.as_bytes());
+    // Common 7 builds Orchard V3 outputs only for wallet-owned addresses.
+    let recipient_key = recipient.decode_ufvk().unwrap().orchard().unwrap().clone();
     builder
-        .add_output(
+        .add_change_output(
+            recipient_key.clone(),
             Some(
                 sender
                     .decode_ufvk()
@@ -1211,12 +1214,7 @@ pub(crate) fn shielded_memo_transaction(
                     .unwrap()
                     .to_ovk(Scope::External),
             ),
-            recipient
-                .decode_ufvk()
-                .unwrap()
-                .orchard()
-                .unwrap()
-                .address_at(0u32, Scope::External),
+            recipient_key.address_at(0u32, Scope::External),
             orchard::value::NoteValue::from_raw(value),
             memo_bytes,
         )
@@ -1241,6 +1239,17 @@ pub(crate) fn shielded_memo_transaction(
             Some(bundle),
         )
     } else {
+        // Preserve the fixture's historical V5 encoding for pre-NU6.3 scans.
+        let historical = BundleVersion::orchard_v2();
+        let bundle = orchard::Bundle::try_from_parts(
+            bundle.actions().clone(),
+            historical.default_flags(),
+            *bundle.value_balance(),
+            *bundle.anchor(),
+            bundle.authorization().clone(),
+            historical,
+        )
+        .unwrap();
         TransactionData::<Authorized>::from_parts(
             TxVersion::V5,
             BranchId::for_height(&recipient.network(), recipient.next_height().into()),
@@ -1659,27 +1668,22 @@ fn ironwood_memo_completion_preserves_incoming_outgoing_and_pending_pool() {
 fn first_receipt_after_note_free_finalize_can_spend() {
     let recipient_seed =
         "legal winner thank year wave sausage worth useful legal winner thank yellow";
-    let mut source = wallet();
+    let mut source = proving_wallet();
     let mut recipient = WebWallet::from_account(
         account_from_mnemonic(recipient_seed, Network::Regtest, 0).unwrap(),
-        1,
+        crate::regtest_nu6_3_height(),
     )
     .unwrap();
-    for w in [&mut source, &mut recipient] {
-        let b1 = empty_block(1, vec![0; 32]);
-        let b2 = empty_block(2, b1.hash.clone());
-        w.apply_compact_blocks_blob(&super::super::encode_delimited([b1, b2]))
-            .unwrap();
-    }
-    source.apply_utxos_json(
-        r#"{"utxos":[{"txid":"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f","index":0,"script":"76a914d3c0870e8e13a9ec320f1280889127aa15a4c0a188ac","valueZat":625000000,"height":1,"address":"tmV1zYhR2xisn6VWdCNKHpeD4S7L1U1nPH6"}]}"#,
-    ).unwrap();
-    crate::web::scan_address_fixture_structure(&mut source);
+    scan_proving_tip(&mut recipient);
+    prepare_shield(&mut source);
     let unrelated = source.prove_shield(REGTEST_FAUCET_MNEMONIC, 1).unwrap();
     let parse = |raw: &[u8]| {
         Transaction::read(
             raw,
-            zcash_protocol::consensus::BranchId::for_height(&Network::Regtest, 3.into()),
+            zcash_protocol::consensus::BranchId::for_height(
+                &Network::Regtest,
+                (crate::regtest_nu6_3_height() + 2).into(),
+            ),
         )
         .unwrap()
     };
@@ -1692,8 +1696,8 @@ fn first_receipt_after_note_free_finalize_can_spend() {
     );
     source.apply_mined_raw_tx(&unrelated, 1).unwrap();
     recipient.apply_mined_raw_tx(&unrelated, 1).unwrap();
-    assert_eq!(recipient.balance().orchard_available, 0);
-    assert!(recipient.orchard_leaves.len() >= 2);
+    assert_eq!(recipient.balance().ironwood_available, 0);
+    assert!(recipient.ironwood_leaves.len() >= 2);
     recipient.finalize_scan_trees().unwrap();
     assert!(recipient.sinsemilla_live());
     assert_eq!(recipient.live_pools, 0);
@@ -1759,11 +1763,14 @@ fn first_receipt_after_note_free_finalize_can_spend() {
         1,
         "mempool and mined receipt must share one internal key"
     );
-    assert_eq!(mined[0].mined_height, Some(4));
+    assert_eq!(
+        mined[0].mined_height,
+        Some(crate::regtest_nu6_3_height() + 3)
+    );
     assert!(recipient.abandon_unmined(&canonical).is_err());
-    assert_eq!(recipient.balance().orchard_available, 50_000);
+    assert_eq!(recipient.balance().ironwood_available, 50_000);
     recipient.finalize_scan_trees().unwrap();
-    assert_eq!(recipient.live_pools, ORCHARD_LIVE);
+    assert_eq!(recipient.live_pools, IRONWOOD_LIVE);
     let saved = recipient.to_snapshot().unwrap();
     let legacy: Snapshot = serde_json::from_slice(&saved).unwrap();
     assert!(legacy.txs.contains_key(&wire));
@@ -1788,10 +1795,9 @@ fn first_receipt_after_note_free_finalize_can_spend() {
         ),
     )
     .unwrap();
-    let vk = orchard::circuit::VerifyingKey::build(
-        orchard::circuit::OrchardCircuitVersion::FixedPostNu6_2,
-    );
-    tx.orchard_bundle().unwrap().verify_proof(&vk).unwrap();
+    let vk =
+        orchard::circuit::VerifyingKey::build(orchard::circuit::OrchardCircuitVersion::PostNu6_3);
+    tx.ironwood_bundle().unwrap().verify_proof(&vk).unwrap();
     assert!(recipient
         .history(10)
         .iter()
@@ -1803,7 +1809,7 @@ fn first_receipt_after_note_free_finalize_can_spend() {
         .iter()
         .any(|row| row.txid == tx.txid().to_string()
             && row.spent_zat >= 50_000
-            && row.mined_height == Some(5)));
+            && row.mined_height == Some(crate::regtest_nu6_3_height() + 4)));
 
     // Reload must retain the same witness inputs, independently of live trees.
     let mut reloaded = WebWallet::from_snapshot(&saved).unwrap();
@@ -1829,17 +1835,7 @@ fn mined_self_send_history_matches_reload_after_finalize_via_blob() {
 
 #[cfg(feature = "transparent-inputs")]
 fn check_mined_self_send_history(blob: bool) {
-    let mut w = wallet();
-    let b1 = empty_block(1, vec![0; 32]);
-    let b2 = empty_block(2, b1.hash.clone());
-    w.apply_compact_blocks_blob(&super::super::encode_delimited([b1, b2]))
-        .unwrap();
-    w.apply_utxos_json(
-        r#"{"utxos":[{"txid":"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f","index":0,"script":"76a914d3c0870e8e13a9ec320f1280889127aa15a4c0a188ac","valueZat":625000000,"height":1,"address":"tmV1zYhR2xisn6VWdCNKHpeD4S7L1U1nPH6"}]}"#,
-    ).unwrap();
-    crate::web::scan_address_fixture_structure(&mut w);
-    let shield = w.prove_shield(REGTEST_FAUCET_MNEMONIC, 1).unwrap();
-    w.apply_mined_raw_tx(&shield, 1).unwrap();
+    let (mut w, _) = funded_wallet();
     w.apply_utxos_json(r#"{"utxos":[]}"#).unwrap();
     w.finalize_scan_trees().unwrap();
     assert!(w.sinsemilla_live());
@@ -1901,18 +1897,12 @@ fn check_mined_self_send_history(blob: bool) {
 #[cfg(feature = "transparent-inputs")]
 #[test]
 fn shield_history_keeps_its_transparent_input_through_refresh_and_mining() {
-    const UTXOS: &str = r#"{"utxos":[{"txid":"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f","index":0,"script":"76a914d3c0870e8e13a9ec320f1280889127aa15a4c0a188ac","valueZat":625000000,"height":1,"address":"tmV1zYhR2xisn6VWdCNKHpeD4S7L1U1nPH6"}]}"#;
-    let mut w = wallet();
-    let b1 = empty_block(1, vec![0; 32]);
-    let b2 = empty_block(2, b1.hash.clone());
-    w.apply_compact_blocks_blob(&super::super::encode_delimited([b1, b2]))
-        .unwrap();
-    w.apply_utxos_json(UTXOS).unwrap();
-    crate::web::scan_address_fixture_structure(&mut w);
+    let mut w = proving_wallet();
+    let utxos = prepare_shield(&mut w);
     let shield = w.prove_shield(REGTEST_FAUCET_MNEMONIC, 1).unwrap();
     let txid = Transaction::read(
         shield.as_slice(),
-        zcash_protocol::consensus::BranchId::for_height(&Network::Regtest, 3.into()),
+        zcash_protocol::consensus::BranchId::for_height(&Network::Regtest, w.next_height().into()),
     )
     .unwrap()
     .txid()
@@ -1923,7 +1913,7 @@ fn shield_history_keeps_its_transparent_input_through_refresh_and_mining() {
     };
     for _ in 0..3 {
         // The server still lists the output until the shield is mined.
-        w.apply_utxos_json(UTXOS).unwrap();
+        w.apply_utxos_json(&utxos).unwrap();
         w.recompute_pool_fields();
         assert_eq!(spent(&w), (625_000_000, true), "pending shield");
     }
@@ -1938,21 +1928,7 @@ fn shield_history_keeps_its_transparent_input_through_refresh_and_mining() {
 #[cfg(feature = "transparent-inputs")]
 #[test]
 fn inputs_of_an_expired_unmined_send_become_spendable_again() {
-    let mut w = wallet();
-    let b1 = empty_block(1, vec![0; 32]);
-    let b2 = empty_block(2, b1.hash.clone());
-    w.apply_compact_blocks_blob(&super::super::encode_delimited([b1, b2]))
-        .unwrap();
-    w.apply_utxos_json(
-        r#"{"utxos":[{"txid":"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f","index":0,"script":"76a914d3c0870e8e13a9ec320f1280889127aa15a4c0a188ac","valueZat":625000000,"height":1,"address":"tmV1zYhR2xisn6VWdCNKHpeD4S7L1U1nPH6"}]}"#,
-    )
-    .unwrap();
-    crate::web::scan_address_fixture_structure(&mut w);
-    let shield = w.prove_shield(REGTEST_FAUCET_MNEMONIC, 1).unwrap();
-    w.apply_mined_raw_tx(&shield, 1).unwrap();
-    let funded = w.balance().orchard_available;
-    assert!(funded > 0);
-
+    let (mut w, funded) = funded_wallet();
     let lost = w
         .prove_send(
             REGTEST_FAUCET_MNEMONIC,
@@ -1971,7 +1947,7 @@ fn inputs_of_an_expired_unmined_send_become_spendable_again() {
     .unwrap();
     let expiry = u32::from(tx.expiry_height());
     assert!(expiry > w.scanned_height);
-    assert_eq!(w.balance().orchard_available, 0, "the input is reserved");
+    assert_eq!(w.balance().ironwood_available, 0, "the input is reserved");
 
     let extend = |w: &mut WebWallet, to: u32| {
         let mut prev =
@@ -1988,10 +1964,10 @@ fn inputs_of_an_expired_unmined_send_become_spendable_again() {
     };
     // Still mineable at its expiry height: keep the reservation.
     extend(&mut w, expiry - 1);
-    assert_eq!(w.balance().orchard_available, 0);
+    assert_eq!(w.balance().ironwood_available, 0);
     extend(&mut w, expiry);
     let released = w.balance();
-    assert_eq!(released.orchard_available, funded);
+    assert_eq!(released.ironwood_available, funded);
     assert_eq!(released.total_pending, 0, "expired change is not pending");
     let canonical = tx.txid().to_string();
     assert_eq!(w.history_matching(1, None, Some(&canonical)).len(), 1);
@@ -2052,14 +2028,8 @@ fn post_nu6_3_payments_use_ironwood_and_ironwood_notes_can_be_spent() {
     for w in [&mut source, &mut recipient] {
         extend(w, start + 1);
     }
-    source
-        .apply_utxos_json(&format!(
-            r#"{{"utxos":[{{"txid":"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f","index":0,"script":"76a914d3c0870e8e13a9ec320f1280889127aa15a4c0a188ac","valueZat":625000000,"height":{start},"address":"tmV1zYhR2xisn6VWdCNKHpeD4S7L1U1nPH6"}}]}}"#
-        ))
-        .unwrap();
-    // Funded before activation: an Orchard note and no Ironwood activity.
-    crate::web::scan_address_fixture_structure(&mut source);
-    let shield = source.prove_shield(REGTEST_FAUCET_MNEMONIC, 1).unwrap();
+    // Common 7 reads pre-NU6.3 Orchard notes but no longer proves V2 bundles.
+    let shield = shielded_memo_transaction(&source, &source, "", 625_000_000, false);
     source.apply_mined_raw_tx(&shield, 1).unwrap();
     recipient.apply_mined_raw_tx(&shield, 1).unwrap();
     assert!(source.balance().orchard_available > 0);
@@ -2148,16 +2118,13 @@ fn post_nu6_3_payments_use_ironwood_and_ironwood_notes_can_be_spent() {
 #[test]
 fn future_subtree_roots_cannot_move_scanned_anchor() {
     use zcash_client_backend::data_api::WalletRead;
-    let mut w = wallet();
-    let b1 = empty_block(1, vec![0; 32]);
-    let b2 = empty_block(2, b1.hash.clone());
-    w.apply_compact_blocks_blob(&super::super::encode_delimited([b1, b2]))
-        .unwrap();
-    w.apply_utxos_json(
-        r#"{"utxos":[{"txid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","index":0,"script":"76a914d3c0870e8e13a9ec320f1280889127aa15a4c0a188ac","valueZat":625000000,"height":1,"address":"tmV1zYhR2xisn6VWdCNKHpeD4S7L1U1nPH6"}]}"#,
-    ).unwrap();
-    crate::web::scan_address_fixture_structure(&mut w);
-    let shielded = w.prove_shield(REGTEST_FAUCET_MNEMONIC, 1).unwrap();
+    let start = crate::regtest_nu6_3_height() - 2;
+    let mut w = WebWallet::from_account(
+        account_from_mnemonic(REGTEST_FAUCET_MNEMONIC, Network::Regtest, 0).unwrap(),
+        start,
+    )
+    .unwrap();
+    let shielded = shielded_memo_transaction(&w, &w, "", 625_000_000, false);
     w.apply_mined_raw_tx(&shielded, 1).unwrap();
     w.finalize_scan_trees().unwrap();
     let actual_size = w.orchard_next;
@@ -2175,8 +2142,8 @@ fn future_subtree_roots_cannot_move_scanned_anchor() {
     w.apply_subtree_roots_json(
         "orchard",
         &serde_json::json!({"roots": [
-            {"completingHeight": 100_000, "rootHash": to_hex(&first_root.to_bytes())},
-            {"completingHeight": 200_000, "rootHash": to_hex(&MerkleHashOrchard::empty_root(ORCHARD_SHARD_HEIGHT.into()).to_bytes())},
+            {"completingHeight": start + 100_000, "rootHash": to_hex(&first_root.to_bytes())},
+            {"completingHeight": start + 200_000, "rootHash": to_hex(&MerkleHashOrchard::empty_root(ORCHARD_SHARD_HEIGHT.into()).to_bytes())},
         ]}).to_string(),
     ).unwrap();
     let mut empty = empty_block(
@@ -2238,9 +2205,8 @@ fn future_subtree_roots_cannot_move_scanned_anchor() {
         ),
     )
     .unwrap();
-    let vk = orchard::circuit::VerifyingKey::build(
-        orchard::circuit::OrchardCircuitVersion::FixedPostNu6_2,
-    );
+    let vk =
+        orchard::circuit::VerifyingKey::build(orchard::circuit::OrchardCircuitVersion::PostNu6_3);
     tx.orchard_bundle().unwrap().verify_proof(&vk).unwrap();
     w.apply_mined_raw_tx(&sent, 2).unwrap();
     w.finalize_scan_trees().unwrap();
@@ -2572,22 +2538,48 @@ fn a_fork_below_every_saved_hash_still_fails_closed() {
     assert!(w.to_snapshot().is_err());
 }
 
-/// Faucet wallet with one spendable Orchard note from a mined shield.
+/// Common 7 proves only from NU6.3 onward. Keep the validator schedule unchanged.
 #[cfg(feature = "transparent-inputs")]
-fn funded_wallet() -> (WebWallet, u64) {
-    let mut w = wallet();
-    let b1 = empty_block(1, vec![0; 32]);
-    let b2 = empty_block(2, b1.hash.clone());
+fn proving_wallet() -> WebWallet {
+    WebWallet::from_account(
+        account_from_mnemonic(REGTEST_FAUCET_MNEMONIC, Network::Regtest, 0).unwrap(),
+        crate::regtest_nu6_3_height(),
+    )
+    .unwrap()
+}
+
+#[cfg(feature = "transparent-inputs")]
+fn scan_proving_tip(w: &mut WebWallet) {
+    let start = crate::regtest_nu6_3_height();
+    let b1 = empty_block(start.into(), vec![0; 32]);
+    let b2 = empty_block((start + 1).into(), b1.hash.clone());
     w.apply_compact_blocks_blob(&super::super::encode_delimited([b1, b2]))
         .unwrap();
-    w.apply_utxos_json(
-        r#"{"utxos":[{"txid":"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f","index":0,"script":"76a914d3c0870e8e13a9ec320f1280889127aa15a4c0a188ac","valueZat":625000000,"height":1,"address":"tmV1zYhR2xisn6VWdCNKHpeD4S7L1U1nPH6"}]}"#,
-    )
-    .unwrap();
-    crate::web::scan_address_fixture_structure(&mut w);
+}
+
+#[cfg(feature = "transparent-inputs")]
+fn prepare_shield(w: &mut WebWallet) -> String {
+    scan_proving_tip(w);
+    let utxos = serde_json::json!({"utxos":[{
+        "txid": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        "index": 0, "script": "76a914d3c0870e8e13a9ec320f1280889127aa15a4c0a188ac",
+        "valueZat": 625000000, "height": crate::regtest_nu6_3_height(),
+        "address": "tmV1zYhR2xisn6VWdCNKHpeD4S7L1U1nPH6",
+    }]})
+    .to_string();
+    w.apply_utxos_json(&utxos).unwrap();
+    crate::web::scan_address_fixture_structure(w);
+    utxos
+}
+
+/// Faucet wallet with one spendable Ironwood note from a mined shield.
+#[cfg(feature = "transparent-inputs")]
+fn funded_wallet() -> (WebWallet, u64) {
+    let mut w = proving_wallet();
+    prepare_shield(&mut w);
     let shield = w.prove_shield(REGTEST_FAUCET_MNEMONIC, 1).unwrap();
     w.apply_mined_raw_tx(&shield, 1).unwrap();
-    let funded = w.balance().orchard_available;
+    let funded = w.balance().ironwood_available;
     assert!(funded > 0);
     (w, funded)
 }
@@ -2675,7 +2667,7 @@ fn an_expired_reservation_never_releases_a_note_the_chain_spent() {
         .push(zcash_client_backend::proto::compact_formats::CompactTx {
             index: 1,
             txid: b.clone(),
-            actions: vec![
+            ironwood_actions: vec![
                 zcash_client_backend::proto::compact_formats::CompactOrchardAction {
                     nullifier: super::super::from_hex(&reserved).unwrap(),
                     cmx: vec![7; 32],
@@ -2702,7 +2694,7 @@ fn an_expired_reservation_never_releases_a_note_the_chain_spent() {
     extend_empty(&mut w, expiry);
     assert!(w.expired_unmined(w.txs.get(&a).unwrap()));
     assert_eq!(spender(&w).0, true, "A's expiry must not revive B's spend");
-    assert_eq!(w.balance().orchard_available, 0);
+    assert_eq!(w.balance().ironwood_available, 0);
     assert!(
         w.prove_send(REGTEST_FAUCET_MNEMONIC, to.as_str(), "0.1", None)
             .is_err(),
@@ -2751,17 +2743,17 @@ fn a_reorged_out_send_stays_pending_until_it_expires() {
     let agg = w.txs.get(&txid).expect("the reorged-out send is kept");
     assert_eq!(agg.mined_height, None);
     let balance = w.balance();
-    assert_eq!(balance.orchard_available, 0, "its input stays reserved");
+    assert_eq!(balance.ironwood_available, 0, "its input stays reserved");
     assert_eq!(balance.total_pending, change, "its change is pending again");
     assert!(w
         .prove_send(REGTEST_FAUCET_MNEMONIC, to.as_str(), "0.1", None)
         .is_err());
 
     extend_empty(&mut w, expiry - 1);
-    assert_eq!(w.balance().orchard_available, 0);
+    assert_eq!(w.balance().ironwood_available, 0);
     extend_empty(&mut w, expiry);
     let released = w.balance();
-    assert_eq!(released.orchard_available, funded);
+    assert_eq!(released.ironwood_available, funded);
     assert_eq!(released.total_pending, 0);
 }
 
@@ -2802,17 +2794,7 @@ fn unmined_send_bytes_survive_a_reload_for_rebroadcast() {
 #[cfg(feature = "transparent-inputs")]
 #[test]
 fn zero_value_notes_do_not_block_spending() {
-    let mut w = wallet();
-    let b1 = empty_block(1, vec![0; 32]);
-    let b2 = empty_block(2, b1.hash.clone());
-    w.apply_compact_blocks_blob(&super::super::encode_delimited([b1, b2]))
-        .unwrap();
-    w.apply_utxos_json(
-        r#"{"utxos":[{"txid":"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f","index":0,"script":"76a914d3c0870e8e13a9ec320f1280889127aa15a4c0a188ac","valueZat":625000000,"height":1,"address":"tmV1zYhR2xisn6VWdCNKHpeD4S7L1U1nPH6"}]}"#,
-    ).unwrap();
-    crate::web::scan_address_fixture_structure(&mut w);
-    let shield = w.prove_shield(REGTEST_FAUCET_MNEMONIC, 1).unwrap();
-    w.apply_mined_raw_tx(&shield, 1).unwrap();
+    let (mut w, _) = funded_wallet();
     let own = w.unified_address().to_string();
     w.estimate_fee(&own, "0.0001", None).unwrap();
 
@@ -2925,6 +2907,41 @@ fn parse_tx(w: &WebWallet, raw: &[u8]) -> Transaction {
     .unwrap()
 }
 
+#[cfg(all(feature = "native", feature = "hardware"))]
+#[test]
+fn nu8_hardware_send_signs_v6_for_the_next_block() {
+    use super::super::hardware::{sign_pczt_with_mnemonic, SignerCopy};
+    use zcash_primitives::transaction::TxVersion;
+    use zcash_protocol::consensus::BranchId;
+
+    let network = Network::Mainnet;
+    let mut w = WebWallet::from_account(
+        account_from_mnemonic(REGTEST_FAUCET_MNEMONIC, network, 0).unwrap(),
+        3_684_990,
+    )
+    .unwrap();
+    let receipt = shielded_memo_transaction(&w, &w, "", 50_000_000, true);
+    w.apply_mined_raw_tx(&receipt, 1).unwrap();
+    extend_empty(&mut w, 3_684_999);
+    w.hardware = Some(HardwareAccount {
+        device: "keystone".into(),
+        seed_fingerprint: crate::keys::seed_fingerprint(REGTEST_FAUCET_MNEMONIC).unwrap(),
+        account_index: 0,
+    });
+    let to = w.unified_address().to_string();
+    let pczt = w.hardware_create_send(&to, "0.1", None).unwrap();
+    let copy = w.hardware_signer_copy(&pczt, SignerCopy::Full).unwrap();
+    let signed = sign_pczt_with_mnemonic(&copy, REGTEST_FAUCET_MNEMONIC, network, 0).unwrap();
+    let proved = w.hardware_prove(&pczt).unwrap();
+    let combined = w.hardware_combine(&proved, &signed).unwrap();
+    let done = w.hardware_finalize(&combined).unwrap();
+    let raw = super::super::from_hex(&done.hex).unwrap();
+    let tx = Transaction::read(raw.as_slice(), BranchId::Nu8).unwrap();
+    assert_eq!(tx.version(), TxVersion::V6);
+    assert_eq!(u32::from(tx.consensus_branch_id()), 0x42e1_3092);
+    assert_eq!(tx.txid().to_string(), done.txid);
+}
+
 /// Keystone's full-PCZT flow: the device signs a redacted copy and returns a
 /// PCZT, which is combined with the proved one.
 #[cfg(all(feature = "transparent-inputs", feature = "hardware"))]
@@ -2961,7 +2978,7 @@ fn hardware_send_round_trip_full_pczt() {
     // Recorded as our pending send, and it mines like any other.
     assert!(w.history_matching(5, None, Some(&done.txid)).len() == 1);
     w.apply_mined_raw_tx(&raw, 2).unwrap();
-    assert!(w.balance().orchard_available > 0, "change came back");
+    assert!(w.balance().ironwood_available > 0, "change came back");
 }
 
 /// Ledger and Keystone batch signing: the device returns spend authorization
@@ -3022,7 +3039,7 @@ fn hardware_rejects_foreign_or_missing_signatures() {
     );
     // Garbage, and a valid signature over some other transaction, must both be refused.
     let garbage = DeviceSignature {
-        pool: "orchard".into(),
+        pool: "ironwood".into(),
         action_index: 0,
         signature: "11".repeat(64),
     };
@@ -3409,12 +3426,16 @@ fn explicit_transparent_send_proves_exact_output_with_only_shielded_inputs() {
         assert_eq!(transparent.vout.len(), 1, "one reviewed output only");
         assert_eq!(transparent.vout[0].recipient_address(), Some(recipient));
         assert_eq!(u64::from(transparent.vout[0].value()), 10_000_000);
-        let orchard = tx.orchard_bundle().expect("shielded spend and change");
+        let ironwood = tx.ironwood_bundle().expect("shielded spend and change");
         let vk = orchard::circuit::VerifyingKey::build(
-            orchard::circuit::OrchardCircuitVersion::FixedPostNu6_2,
+            orchard::circuit::OrchardCircuitVersion::PostNu6_3,
         );
-        orchard.verify_proof(&vk).unwrap();
-        assert_eq!(w.balance().orchard_available, 0, "spent notes are reserved");
+        ironwood.verify_proof(&vk).unwrap();
+        assert_eq!(
+            w.balance().ironwood_available,
+            0,
+            "spent notes are reserved"
+        );
         let expected_change = funded - 10_000_000 - fee;
         assert_eq!(w.balance().total_pending, expected_change);
         let reloaded = WebWallet::from_snapshot(&w.to_snapshot().unwrap()).unwrap();
@@ -3427,7 +3448,7 @@ fn explicit_transparent_send_proves_exact_output_with_only_shielded_inputs() {
         assert_eq!(w.history_matching(1, None, Some(&txid)).len(), 1);
         w.apply_mined_raw_tx(&raw, 2).unwrap();
         assert_eq!(
-            w.balance().orchard_available,
+            w.balance().ironwood_available,
             expected_change,
             "recognized shielded change becomes spendable"
         );
@@ -3766,12 +3787,17 @@ const ORCHARD_ONLY_PHRASE: &str =
 /// Orchard-only UFVK for `phrase`'s ZIP-32 account 0: the viewing key an app
 /// that exports only Orchard viewing hands `restoreUfvk`.
 fn orchard_only_ufvk(phrase: &str) -> String {
-    use zcash_address::unified::{Encoding, Fvk, Ufvk};
+    use zcash_address::unified::{Encoding, Fvk, Revision, Ufvk, Uitem};
     let full = account_from_mnemonic(phrase, Network::Regtest, 0).unwrap();
     let full = UnifiedFullViewingKey::decode(&Network::Regtest, &full.ufvk).unwrap();
-    Ufvk::try_from_items(vec![Fvk::Orchard(full.orchard().unwrap().to_bytes())])
-        .unwrap()
-        .encode(&NetworkType::Regtest)
+    Ufvk::try_from_items(
+        Revision::R0,
+        vec![Uitem::Data(Fvk::Orchard(
+            full.orchard().unwrap().to_bytes(),
+        ))],
+    )
+    .unwrap()
+    .encode(&NetworkType::Regtest)
 }
 
 /// The full UFVK the backend derives from `phrase`'s spending key, which is
@@ -3793,24 +3819,15 @@ fn phrase_seed(phrase: &str) -> [u8; 64] {
 }
 
 /// A view-only wallet restored from `ufvk` holding one spendable 0.5 ZEC
-/// Orchard note, plus the faucet wallet that paid it. An Orchard-only account
+/// Ironwood note, plus the faucet wallet that paid it. An Orchard-only account
 /// has no transparent key to shield from, so it is funded by a payment.
 #[cfg(feature = "transparent-inputs")]
-fn view_only_wallet_with_orchard_note(ufvk: &str) -> (WebWallet, WebWallet) {
-    let mut source = wallet();
-    let mut w = WebWallet::from_ufvk(Network::Regtest, ufvk, 1, 0).unwrap();
-    assert!(w.view_only());
-    for x in [&mut source, &mut w] {
-        let b1 = empty_block(1, vec![0; 32]);
-        let b2 = empty_block(2, b1.hash.clone());
-        x.apply_compact_blocks_blob(&super::super::encode_delimited([b1, b2]))
-            .unwrap();
-    }
-    source.apply_utxos_json(
-        r#"{"utxos":[{"txid":"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f","index":0,"script":"76a914d3c0870e8e13a9ec320f1280889127aa15a4c0a188ac","valueZat":625000000,"height":1,"address":"tmV1zYhR2xisn6VWdCNKHpeD4S7L1U1nPH6"}]}"#,
-    )
-    .unwrap();
-    crate::web::scan_address_fixture_structure(&mut source);
+fn view_only_wallet_with_ironwood_note(ufvk: &str) -> (WebWallet, WebWallet) {
+    let mut source = proving_wallet();
+    let mut w =
+        WebWallet::from_ufvk(Network::Regtest, ufvk, crate::regtest_nu6_3_height(), 0).unwrap();
+    scan_proving_tip(&mut w);
+    prepare_shield(&mut source);
     let shield = source.prove_shield(REGTEST_FAUCET_MNEMONIC, 1).unwrap();
     source.apply_mined_raw_tx(&shield, 1).unwrap();
     w.apply_mined_raw_tx(&shield, 1).unwrap();
@@ -3819,7 +3836,7 @@ fn view_only_wallet_with_orchard_note(ufvk: &str) -> (WebWallet, WebWallet) {
         .unwrap();
     source.apply_mined_raw_tx(&payment, 2).unwrap();
     w.apply_mined_raw_tx(&payment, 2).unwrap();
-    assert_eq!(w.balance().orchard_available, 50_000_000);
+    assert_eq!(w.balance().ironwood_available, 50_000_000);
     (w, source)
 }
 
@@ -3833,11 +3850,10 @@ fn verified_tx(w: &WebWallet, raw: &[u8]) -> Transaction {
         ),
     )
     .unwrap();
-    let vk = orchard::circuit::VerifyingKey::build(
-        orchard::circuit::OrchardCircuitVersion::FixedPostNu6_2,
-    );
-    tx.orchard_bundle()
-        .expect("orchard spend")
+    let vk =
+        orchard::circuit::VerifyingKey::build(orchard::circuit::OrchardCircuitVersion::PostNu6_3);
+    tx.ironwood_bundle()
+        .expect("Ironwood spend")
         .verify_proof(&vk)
         .unwrap();
     tx
@@ -3857,14 +3873,14 @@ fn orchard_only_ufvk_wallet_sends_shielded_with_its_phrase() {
             .ufvk,
         "fixture must be narrower than the phrase's full UFVK"
     );
-    let (mut w, source) = view_only_wallet_with_orchard_note(&ufvk);
+    let (mut w, source) = view_only_wallet_with_ironwood_note(&ufvk);
     w.attach_seed(ORCHARD_ONLY_PHRASE).unwrap();
     let raw = w
         .prove_send(ORCHARD_ONLY_PHRASE, source.unified_address(), "0.1", None)
         .unwrap();
     let tx = verified_tx(&w, &raw);
     assert!(tx.transparent_bundle().is_none());
-    assert_eq!(w.balance().orchard_available, 0, "spent note is reserved");
+    assert_eq!(w.balance().ironwood_available, 0, "spent note is reserved");
     assert!(w.balance().total_pending > 0, "change is pending");
     assert_eq!(
         w.history_matching(1, None, Some(&tx.txid().to_string()))
@@ -3882,7 +3898,7 @@ fn orchard_only_ufvk_wallet_sends_to_a_transparent_address_with_its_phrase() {
     use zcash_keys::encoding::encode_transparent_address_p;
     let recipient = TransparentAddress::PublicKeyHash([42; 20]);
     let destination = encode_transparent_address_p(&Network::Regtest, &recipient);
-    let (mut w, _) = view_only_wallet_with_orchard_note(&orchard_only_ufvk(ORCHARD_ONLY_PHRASE));
+    let (mut w, _) = view_only_wallet_with_ironwood_note(&orchard_only_ufvk(ORCHARD_ONLY_PHRASE));
     w.attach_seed(ORCHARD_ONLY_PHRASE).unwrap();
     let fee = w.estimate_transparent_fee(&destination, "0.1").unwrap();
     let raw = w
@@ -3898,7 +3914,7 @@ fn orchard_only_ufvk_wallet_sends_to_a_transparent_address_with_its_phrase() {
     assert_eq!(w.balance().total_pending, change);
     w.apply_mined_raw_tx(&raw, 3).unwrap();
     assert_eq!(
-        w.balance().orchard_available,
+        w.balance().ironwood_available,
         change,
         "change to the Orchard-only account is recognized"
     );
@@ -3910,7 +3926,7 @@ fn orchard_only_ufvk_wallet_sends_to_a_transparent_address_with_its_phrase() {
 #[test]
 fn orchard_only_ufvk_wallet_refuses_a_foreign_phrase() {
     let (mut w, source) =
-        view_only_wallet_with_orchard_note(&orchard_only_ufvk(ORCHARD_ONLY_PHRASE));
+        view_only_wallet_with_ironwood_note(&orchard_only_ufvk(ORCHARD_ONLY_PHRASE));
     let before = w.to_snapshot().unwrap();
     assert!(w.attach_seed(REGTEST_FAUCET_MNEMONIC).is_err());
     assert!(w.view_only());
@@ -3947,7 +3963,7 @@ fn orchard_only_ufvk_wallet_refuses_a_foreign_phrase() {
 fn orchard_only_ufvk_wallet_refuses_a_tex_send_without_changing_state() {
     use zcash_address::{ToAddress, ZcashAddress};
     let tex = ZcashAddress::from_tex(NetworkType::Regtest, [3; 20]).to_string();
-    let (mut w, _) = view_only_wallet_with_orchard_note(&orchard_only_ufvk(ORCHARD_ONLY_PHRASE));
+    let (mut w, _) = view_only_wallet_with_ironwood_note(&orchard_only_ufvk(ORCHARD_ONLY_PHRASE));
     w.attach_seed(ORCHARD_ONLY_PHRASE).unwrap();
     let before = w.to_snapshot().unwrap();
     let err = w
@@ -3959,14 +3975,14 @@ fn orchard_only_ufvk_wallet_refuses_a_tex_send_without_changing_state() {
         leaves_and_metadata(w.to_snapshot().unwrap()),
         leaves_and_metadata(before)
     );
-    assert_eq!(w.balance().orchard_available, 50_000_000);
+    assert_eq!(w.balance().ironwood_available, 50_000_000);
 }
 
 /// Account lookup and seed validation follow the unlock rule: a seed's UFVK
 /// identifies the account when it carries every stored item, identical.
 #[test]
 fn account_lookup_and_seed_validation_accept_a_covering_seed_ufvk() {
-    use zcash_address::unified::{Encoding, Fvk, Ufvk};
+    use zcash_address::unified::{Encoding, Fvk, Revision, Ufvk, Uitem};
     use zcash_client_backend::data_api::{Account, WalletRead};
     let id = |w: &WebWallet, ufvk: &UnifiedFullViewingKey| {
         w.get_account_for_ufvk(ufvk).unwrap().map(|a| a.id())
@@ -3979,10 +3995,13 @@ fn account_lookup_and_seed_validation_accept_a_covering_seed_ufvk() {
     // This phrase's Orchard item with another seed's Sapling item.
     let mixed = UnifiedFullViewingKey::decode(
         &Network::Regtest,
-        &Ufvk::try_from_items(vec![
-            Fvk::Orchard(full.orchard().unwrap().to_bytes()),
-            Fvk::Sapling(foreign.sapling().unwrap().to_bytes()),
-        ])
+        &Ufvk::try_from_items(
+            Revision::R0,
+            vec![
+                Uitem::Data(Fvk::Orchard(full.orchard().unwrap().to_bytes())),
+                Uitem::Data(Fvk::Sapling(foreign.sapling().unwrap().to_bytes())),
+            ],
+        )
         .unwrap()
         .encode(&NetworkType::Regtest),
     )

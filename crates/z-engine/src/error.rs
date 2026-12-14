@@ -1,5 +1,11 @@
 use thiserror::Error;
 
+impl From<zcash_keys::encoding::UnifiedEncodingError> for EngineError {
+    fn from(error: zcash_keys::encoding::UnifiedEncodingError) -> Self {
+        Self::Message(error.to_string())
+    }
+}
+
 #[derive(Debug, Error)]
 pub enum EngineError {
     #[error(transparent)]

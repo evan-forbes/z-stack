@@ -968,7 +968,7 @@ async fn historic(
     let mut context = selective_scan::TrialContext::new(
         selective_scan::load_ufvks(db)?,
         selective_scan::load_nullifiers(db)?,
-    );
+    )?;
     let mut pending: Option<selective_scan::DecryptedBatch> = None;
     let mut pending_range: Option<ScanRange> = None;
     let mut inflight: Option<InflightTrial> = None;

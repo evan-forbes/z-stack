@@ -71,7 +71,6 @@ where
             account,
             target,
             anchor,
-            &db.pool_migration_params(),
             confirmations,
             CoinbaseFilter::AllTransparentOutputs,
         )
@@ -97,12 +96,10 @@ impl<D: InputSource> InputSource for FundingInputs<'_, D> {
         self.db
             .get_spendable_note(txid, protocol, index, target, lock)
     }
-    fn anchor_computable(
+    fn anchor_retention_interval(
         &self,
-        protocol: ShieldedPool,
-        height: BlockHeight,
-    ) -> std::result::Result<bool, Self::Error> {
-        self.db.anchor_computable(protocol, height)
+    ) -> zcash_client_backend::data_api::anchor_retention::AnchorRetentionInterval {
+        self.db.anchor_retention_interval()
     }
     fn select_spendable_notes(
         &self,

@@ -128,7 +128,7 @@ test("real engine summaries omit history and keep direct history lookup availabl
   }
 });
 
-test("real Rust branch schedule matches Mainnet NU7 and refuses stale-node spending", async () => {
+test("real Rust branch schedule matches NU7 and NU8 and refuses stale-node spending", async () => {
   await initialize({ wasmModule: readFileSync(gen), prewarmProvingKey: false, prewarmProveWorker: false });
   const { requireBindings } = await import("../src/wasm-client-runtime.ts");
   const { assertSpendingConsensus } = await import("../src/spend-consensus.ts");
@@ -139,6 +139,11 @@ test("real Rust branch schedule matches Mainnet NU7 and refuses stale-node spend
   assert.equal(branch("mainnet", 3_555_906), "77190ad9");
   assert.equal(branch("testnet", 4_465_025), "37a5165b");
   assert.equal(branch("testnet", 4_465_026), "77190ad9");
+  for (const [network, activation] of [["mainnet", 3_685_000], ["testnet", 4_726_000]] as const) {
+    assert.equal(branch(network, activation - 1), "77190ad9");
+    assert.equal(branch(network, activation), "42e13092");
+    assert.equal(branch(network, activation + 1), "42e13092");
+  }
   const signal = new AbortController().signal;
   let nodeHeight = 3_555_906, nodeBranch = "77190ad9";
   const transport = { kind: "fixture", label: "local node", tip: async () => nodeHeight,
@@ -149,6 +154,13 @@ test("real Rust branch schedule matches Mainnet NU7 and refuses stale-node spend
   await assert.rejects(assertSpendingConsensus(transport, "mainnet", nodeHeight, branch, signal), /disagree on the active network upgrade/);
   nodeBranch = "77190ad9";
   await assert.rejects(assertSpendingConsensus(transport, "mainnet", 3_543_403, branch, signal), /network upgrade changed/);
+  nodeHeight = 3_684_999;
+  await assertSpendingConsensus(transport, "mainnet", nodeHeight, branch, signal);
+  await assert.rejects(assertSpendingConsensus(transport, "mainnet", nodeHeight - 1, branch, signal), /network upgrade changed/);
+  nodeHeight = 3_685_000;
+  await assert.rejects(assertSpendingConsensus(transport, "mainnet", nodeHeight, branch, signal), /disagree on the active network upgrade/);
+  nodeBranch = "42e13092";
+  await assertSpendingConsensus(transport, "mainnet", nodeHeight, branch, signal);
   nodeHeight = 3_543_404; nodeBranch = "37a5165b";
   await assertSpendingConsensus(transport, "mainnet", nodeHeight, branch, signal);
   await assert.rejects(assertSpendingConsensus(transport, "mainnet", nodeHeight, undefined, signal), /cannot verify the node's consensus/);

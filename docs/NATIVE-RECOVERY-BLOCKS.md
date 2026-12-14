@@ -93,7 +93,7 @@ in this initial build; native HD accounts and external/internal/ephemeral alloca
 receivers are supported within the bounded scope and gap fixed point.
 
 Native qualification includes an explicit bounded V6 test run:
-`Z_STACK_REGTEST_NU6_3=150 cargo +1.91 test -p z-engine --locked --no-default-features --features native-pir --lib v6_ -- --ignored`.
+`Z_STACK_REGTEST_NU6_3=150 cargo +1.97 test -p z-engine --locked --no-default-features --features native-pir --lib v6_ -- --ignored`.
 The all-pool fixture asserts Sapling spends/outputs, Orchard/Ironwood compact
 fields and cumulative commitment counts from the same full transaction. Its dummy
 authorizing data and synthetic accepted headers test effect conversion only;

@@ -53,7 +53,7 @@ assertWasmVariant(readFileSync(wasm), "single-thread");
 assert.equal(engineSourceHash(), sourceSha256, "engine source changed during build; rebuild before packing");
 writeFileSync(
   join(out, "integrity.json"),
-  JSON.stringify({ file: "z_wasm_bg.wasm", sha256, sourceSha256, toolchain: "1.91", mode: "single-thread" }, null, 2) + "\n",
+  JSON.stringify({ file: "z_wasm_bg.wasm", sha256, sourceSha256, toolchain: "1.97", mode: "single-thread" }, null, 2) + "\n",
 );
 console.log("wasm SIMD128 present:", wasm);
 console.log("wasm sha256:", sha256);

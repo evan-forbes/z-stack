@@ -1067,7 +1067,7 @@ impl WebWallet {
             ));
         }
         let mut entries = Vec::new();
-        if let Some(key) = self.decode_ufvk()?.transparent() {
+        if let Some(key) = self.decode_ufvk()?.p2pkh() {
             for i in 0..=ext_limit {
                 let child =
                     NonHardenedChildIndex::from_index(i).expect("bounded non-hardened child");

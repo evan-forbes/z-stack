@@ -363,7 +363,32 @@ mod tests {
             )],
             authorization: TransparentAuthorized,
         });
-        if version == TxVersion::V6 {
+        if coinbase && branch == BranchId::Nu8 {
+            use zcash_primitives::transaction::v7::{CoinbaseBundle, V7Fields};
+            use zcash_protocol::value::ZatBalance;
+
+            let mut transparent = bundle.unwrap();
+            transparent.vin.clear();
+            let subsidy = transparent.vout[0].value();
+            let mut fields = V7Fields::default();
+            fields.coinbase_bundle =
+                Some(CoinbaseBundle::new(height.into(), subsidy, vec![], vec![], None).unwrap());
+            fields.value_deltas.coinbase = ZatBalance::from(subsidy);
+            fields.value_deltas.transparent = -ZatBalance::from(subsidy);
+            TransactionData::<Authorized>::from_parts_v7(
+                branch,
+                0,
+                height.into(),
+                Some(transparent),
+                None,
+                None,
+                None,
+                fields,
+            )
+            .unwrap()
+            .freeze()
+            .unwrap()
+        } else if version == TxVersion::V6 {
             TransactionData::<Authorized>::from_parts_v6(
                 branch,
                 0,
@@ -408,7 +433,7 @@ mod tests {
                     TxVersion::V4
                 }
                 BranchId::Nu5 | BranchId::Nu6 | BranchId::Nu6_1 | BranchId::Nu6_2 => TxVersion::V5,
-                BranchId::Nu6_3 | BranchId::Nu7 => TxVersion::V6,
+                BranchId::Nu6_3 | BranchId::Nu7 | BranchId::Nu8 => TxVersion::V6,
             };
             let coinbase = tx(height, true, branch, version);
             let payment = tx(height, false, branch, version);
@@ -489,6 +514,7 @@ mod tests {
             NetworkUpgrade::Nu5,
             NetworkUpgrade::Nu6_3,
             NetworkUpgrade::Nu7,
+            NetworkUpgrade::Nu8,
         ] {
             if let Some(height) = Network::Mainnet.activation_height(upgrade) {
                 let height = u32::from(height);

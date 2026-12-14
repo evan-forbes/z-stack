@@ -811,7 +811,7 @@ fn external_receipt_spend_or_account_change_blocks_stale_persist_and_final_flush
             old_note_checkpoint_fixture_with_blocks();
         let path = dir.path().join("wallet.sqlite");
         let observer = rusqlite::Connection::open(&path).unwrap();
-        let context = TrialContext::new(load_ufvks(&db).unwrap(), load_nullifiers(&db).unwrap());
+        let context = TrialContext::new(load_ufvks(&db).unwrap(), load_nullifiers(&db).unwrap()).unwrap();
         let (orig_scanned, _) = scan_batch_parallel(
             ZNetwork::Regtest,
             context.keys(),

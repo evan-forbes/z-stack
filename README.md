@@ -75,7 +75,7 @@ curl -fLO https://github.com/tzarebczan/z-stack/releases/download/v0.1.0-alpha.1
 Building the engine is optional. Use this path when changing Rust code or
 producing your own WASM builds; otherwise use the published preview above.
 
-Install Node.js 22.18+, pnpm 12.6.0, Rust 1.91, wasm-pack 0.15.0 and `tar`.
+Install Node.js 22.18+, pnpm 12.6.0, Rust 1.97, wasm-pack 0.15.0 and `tar`.
 The checked-in Rust toolchain file installs the stable WASM target. The threaded
 build also uses a pinned nightly toolchain:
 

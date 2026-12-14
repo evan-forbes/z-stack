@@ -23,10 +23,10 @@ security findings; the contact is documented there.
 | iOS / Android / constrained-memory devices | Not fully tested for this candidate | Background/resume, eviction, memory and proving limits need device testing |
 | Custom assets / hosting / non-Vite framework | Documented deployment requirements; integrity/asset tests | Custom threaded paths and deployment targets beyond the tested Vite/Next webpack builds need separate acceptance |
 
-The engine uses Zakura Common 2.2.0's NU7 schedule: testnet activation is
-**4,465,026**; mainnet activation remains unset. Transaction construction,
-proof circuit selection and date-based birthdays follow that schedule.
-See [consensus and dependency details](UPSTREAM.md#nu7-consensus).
+The engine uses the Zakura Common 7.0.0 schedule for NU7 and NU8.
+NU8 activates on mainnet at **3,685,000** and on testnet at **4,726,000**.
+The wallet targets ordinary v6 payments at the next block.
+See [consensus and dependency details](UPSTREAM.md#nu8-consensus).
 A reachable server or empty-wallet sync does not establish funded compatibility.
 Use an isolated NU7-enabled regtest for reproducible acceptance; a public faucet
 and light server must follow the same chain before testing a funded round trip.

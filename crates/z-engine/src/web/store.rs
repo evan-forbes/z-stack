@@ -1644,7 +1644,7 @@ impl WebWallet {
         const EXTERNAL_GAP_LIMIT: u32 = 20;
         let ufvk = self.decode_ufvk()?;
         let key = ufvk
-            .transparent()
+            .p2pkh()
             .ok_or_else(|| EngineError::Message("account has no transparent viewing key".into()))?;
         // Find the highest external index with observed activity so we never exceed
         // `highest_used + EXTERNAL_GAP_LIMIT` consecutive unused addresses.
@@ -1934,6 +1934,8 @@ impl WebWallet {
                         ua.orchard().cloned(),
                         ua.sapling().cloned(),
                         None,
+                        ua.expiry_height(),
+                        ua.expiry_time(),
                     )
                     .map(|stripped| stripped.encode(&network))
                     .unwrap_or(snap.unified_address)

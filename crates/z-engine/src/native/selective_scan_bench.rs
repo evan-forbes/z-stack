@@ -52,7 +52,7 @@ fn benchmark_native_trial_with_setup() {
     let context = TrialContext::new(
         AccountUfvks::from([(account, ufvk.clone())]),
         load_nullifiers(&db).unwrap(),
-    );
+    ).unwrap();
     let iterations = 20;
     for (label, spacing) in [
         ("empty", None),
@@ -294,7 +294,7 @@ fn benchmark_native_persist_input_validation() {
         ("one-account/no-notes", &mut empty),
         ("one-account/one-unspent-note", &mut funded),
     ] {
-        let expected = ScanIdentity::new(&load_ufvks(db).unwrap(), &load_nullifiers(db).unwrap());
+        let expected = ScanIdentity::new(&load_ufvks(db).unwrap(), &load_nullifiers(db).unwrap()).unwrap();
         let mut samples = Vec::new();
         for _ in 0..5 {
             let started = Instant::now();
@@ -303,7 +303,7 @@ fn benchmark_native_persist_input_validation() {
                     let identity = ScanIdentity::new(
                         &wdb.get_unified_full_viewing_keys()?,
                         &Nullifiers::unspent(wdb)?,
-                    );
+                    ).unwrap();
                     assert!(identity == expected);
                     black_box(Arc::new(
                         identity.with_nullifiers(&Nullifiers::unspent(wdb)?),
