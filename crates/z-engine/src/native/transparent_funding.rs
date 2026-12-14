@@ -562,6 +562,9 @@ mod tests {
             Network::Regtest,
             zcash_client_sqlite::util::SystemClock,
             rand::rand_core::UnwrapErr(rand::rngs::SysRng),
+        )
+        .with_transparent_ledger_mode(
+            zcash_client_backend::data_api::transparent_ledger::TransparentLedgerMode::Public,
         );
         let seed = secrecy::SecretVec::new(vec![7; 32]);
         zcash_client_sqlite::wallet::init::init_wallet_db(
@@ -575,7 +578,7 @@ mod tests {
         );
         let (account, _) = db.create_account("test", &seed, &birthday, None).unwrap();
         db.update_chain_tip(199.into()).unwrap();
-        db.with_orchard_tree_mut(|tree| tree.checkpoint(199.into()))
+        db.with_orchard_tree_mut(|tree| tree.checkpoint(198.into()))
             .unwrap();
         let addresses: Vec<_> = db
             .get_transparent_receivers(account, true, true)

@@ -92,7 +92,7 @@ mod inventory_tests {
 
         // Retain actual Rust-derived public receivers in the pinned SQLite row
         // shape. This fixture has no spends, network transport or user wallet.
-        let ivk = key.transparent().unwrap().derive_ephemeral_ivk().unwrap();
+        let ivk = key.p2pkh().unwrap().derive_ephemeral_ivk().unwrap();
         let mut conn = rusqlite::Connection::open(&wallet.paths.data_db).unwrap();
         let (account, flags): (i64, i64) = conn
             .query_row(
@@ -705,7 +705,8 @@ impl NativeWallet {
             self.network,
             SystemClock,
             new_rng(),
-        );
+        )
+        .with_transparent_ledger_mode(TransparentLedgerMode::Public);
         let result = operation(&mut wdb, &tx).map_err(EngineError::from)?;
         drop(wdb);
         tx.commit().map_err(database)?;

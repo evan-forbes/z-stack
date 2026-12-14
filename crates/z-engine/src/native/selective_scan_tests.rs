@@ -400,7 +400,7 @@ fn coalesced_adjacent_active_runs_persist_real_notes_and_witnesses() {
         .get_target_and_anchor_heights(std::num::NonZeroU32::MIN)
         .unwrap()
         .unwrap();
-    assert_eq!(u32::from(anchor), 12);
+    assert_eq!(u32::from(anchor), 11);
     let notes = db
         .select_spendable_notes(
             account,

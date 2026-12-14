@@ -819,6 +819,11 @@ mod tests {
             .unwrap()
             .orchard_commitment_tree_size += next.vtx[0].actions.len() as u32;
         blocks.push(next);
+        // ZIP 218 requires one block above the new note before selection.
+        let mut tip = crate::native::selective_scan::tests::compact_at(10);
+        tip.prev_hash = blocks.last().unwrap().hash.clone();
+        tip.chain_metadata = blocks.last().unwrap().chain_metadata;
+        blocks.push(tip);
         let before = snapshot(&wallet);
         let mut contradiction = blocks.clone();
         contradiction[2].vtx[0].actions[0].cmx = contradiction[6].vtx[0].actions[0].cmx.clone();

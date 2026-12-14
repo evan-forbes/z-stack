@@ -72,6 +72,7 @@ use zcash_client_backend::{
     data_api::{
         enhance_pir::{EnhancePirRead, EnhancementMode, TransactionEnhancementWork},
         status::{TransactionStatusMode, TransactionStatusRead, TransactionStatusWork},
+        transparent_ledger::TransparentLedgerMode,
         wallet::decrypt_and_store_transaction,
         wallet::{
             create_proposed_transactions,
@@ -692,6 +693,9 @@ fn open_wallet_db_with_durability(path: &Path, network: ZNetwork, durable: bool)
     Ok(
         WalletDb::from_connection(conn, network, SystemClock, new_rng())
             .with_enhancement_mode(EnhancementMode::Standard)
+            // The engine checks PIR eligibility separately before funding. This
+            // handle mode preserves any stricter policy stored in the database.
+            .with_transparent_ledger_mode(TransparentLedgerMode::Public)
             .with_status_mode(TransactionStatusMode::Public),
     )
 }
@@ -3591,7 +3595,8 @@ impl NativeWallet {
 
     async fn recover_spend_checkpoints(&self, scanned: u32) -> Result<()> {
         let confirmations = crate::confirmations_policy(self.network).trusted();
-        let expected = scanned.saturating_sub(confirmations.get() - 1);
+        // ZIP 218 measures anchor depth from the tip, one block before the target.
+        let expected = scanned.saturating_sub(confirmations.get());
         // A new wallet cannot have a spendable receipt before its birthday.
         if scanned < self.meta.birthday_height || expected < self.meta.birthday_height {
             return Ok(());
@@ -3606,7 +3611,7 @@ impl NativeWallet {
             return Ok(());
         }
         // Legacy sparse scans may have only a tip watermark. Fetch only the
-        // policy anchor through the scanned tip (three blocks on mainnet), and
+        // policy anchor through the scanned tip (four blocks on mainnet), and
         // validate linkage and the durable tip before publishing metadata.
         drop(db);
         let mut client = self.connect().await?;

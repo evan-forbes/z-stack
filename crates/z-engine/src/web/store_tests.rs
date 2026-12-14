@@ -2124,6 +2124,9 @@ fn future_subtree_roots_cannot_move_scanned_anchor() {
         start,
     )
     .unwrap();
+    let prior = empty_block(w.next_height().into(), vec![0; 32]);
+    w.apply_compact_blocks_blob(&super::super::encode_one(&prior))
+        .unwrap();
     let shielded = shielded_memo_transaction(&w, &w, "", 625_000_000, false);
     w.apply_mined_raw_tx(&shielded, 1).unwrap();
     w.finalize_scan_trees().unwrap();
@@ -2920,6 +2923,9 @@ fn nu8_hardware_send_signs_v6_for_the_next_block() {
         3_684_990,
     )
     .unwrap();
+    let prior = empty_block(w.next_height().into(), vec![0; 32]);
+    w.apply_compact_blocks_blob(&super::super::encode_one(&prior))
+        .unwrap();
     let receipt = shielded_memo_transaction(&w, &w, "", 50_000_000, true);
     w.apply_mined_raw_tx(&receipt, 1).unwrap();
     extend_empty(&mut w, 3_684_999);

@@ -33,7 +33,8 @@ fn late_first_note_preserves_recent_empty_height_prefix() {
             pay_orchard(&mut blocks[index], &test_ufvk(8));
         }
         pay_orchard(&mut blocks[189], &test_ufvk(8));
-        pay_orchard(&mut blocks[199], &ufvk);
+        // Leave one empty block above the receipt for the ZIP 218 anchor.
+        pay_orchard(&mut blocks[198], &ufvk);
         ensure_compact_chain_metadata(&mut blocks, 0, 0, 0);
         let keys = ScanningKeys::from_account_ufvks([(account, ufvk)]);
         let (all, _) = scan_batch_parallel(
@@ -243,18 +244,7 @@ fn assert_old_note_selectable_with_witness(
         .get_target_and_anchor_heights(std::num::NonZeroU32::MIN)
         .unwrap()
         .unwrap();
-    assert_eq!(u32::from(anchor), 10_000);
-    // Also support the three-confirmation policy without inventing a height
-    // whose compact metadata was not actually persisted.
-    assert_eq!(
-        u32::from(
-            db.get_target_and_anchor_heights(std::num::NonZeroU32::new(3).unwrap())
-                .unwrap()
-                .unwrap()
-                .1
-        ),
-        9_998
-    );
+    assert_eq!(u32::from(anchor), 9_999);
     let notes = db
         .select_spendable_notes(
             account,
@@ -295,6 +285,17 @@ fn old_note_empty_suffix_has_current_shared_anchor_and_witness() {
     );
     flush_remaining(&mut db, &mut offload).unwrap();
     assert_old_note_selectable_with_witness(&mut db, account, expected);
+    // Also support the three-confirmation policy without inventing a height
+    // whose compact metadata was not actually persisted.
+    assert_eq!(
+        u32::from(
+            db.get_target_and_anchor_heights(std::num::NonZeroU32::new(3).unwrap())
+                .unwrap()
+                .unwrap()
+                .1
+        ),
+        9_997
+    );
     db.with_sapling_tree_mut(|tree| {
         assert_eq!(
             tree.store()
@@ -434,12 +435,12 @@ fn persisted_old_wallet_recovers_checkpoints_without_rescanning() {
         ),
         0
     );
-    repair_persisted_checkpoints(&mut db, &path, 10_000, 9_998).unwrap();
+    repair_persisted_checkpoints(&mut db, &path, 10_000, 9_999).unwrap();
     assert_old_note_selectable_with_witness(&mut db, account, expected);
     let before: u32 = conn
         .pragma_query_value(None, "data_version", |r| r.get(0))
         .unwrap();
-    repair_persisted_checkpoints(&mut db, &path, 10_000, 9_998).unwrap();
+    repair_persisted_checkpoints(&mut db, &path, 10_000, 9_999).unwrap();
     let after: u32 = conn
         .pragma_query_value(None, "data_version", |r| r.get(0))
         .unwrap();
@@ -546,9 +547,9 @@ fn persisted_recovery_ignores_ancient_pruned_positions() {
     // original deliberately unavailable ancient interior position is preserved.
     conn.execute("DELETE FROM blocks WHERE height = 5000", []).unwrap();
     conn.execute("INSERT INTO blocks (height,hash,time,sapling_tree,sapling_commitment_tree_size,orchard_commitment_tree_size,ironwood_commitment_tree_size) VALUES(5000,zeroblob(32),0,X'00',0,3,0)", []).unwrap();
-    // Model the old sparse layout, retaining only historical watermarks and tip.
+    // Retain historical watermarks, the one-block-deep anchor and the tip.
     conn.execute(
-        "DELETE FROM blocks WHERE height >= 9900 AND height < 10000",
+        "DELETE FROM blocks WHERE height >= 9900 AND height < 9999",
         [],
     )
     .unwrap();
@@ -556,13 +557,13 @@ fn persisted_recovery_ignores_ancient_pruned_positions() {
         conn.execute(&format!("DELETE FROM {pool}_tree_checkpoints"), [])
             .unwrap();
     }
-    repair_persisted_checkpoints(&mut db, &path, 10_000, 10_000).unwrap();
+    repair_persisted_checkpoints(&mut db, &path, 10_000, 9_999).unwrap();
     let anchor = db
         .get_target_and_anchor_heights(std::num::NonZeroU32::MIN)
         .unwrap()
         .unwrap()
         .1;
-    assert_eq!(u32::from(anchor), 10_000);
+    assert_eq!(u32::from(anchor), 9_999);
     db.with_orchard_tree_mut(|tree| {
         assert!(tree
             .store()

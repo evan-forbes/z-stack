@@ -67,6 +67,27 @@ separate from the SDK dependency graph and is not a production server release.
 
 ## Build and integration boundaries
 
+### Native transparent PIR checkpoint blocker
+
+The optional native `transparent-pir` feature cannot apply checkpoints that
+call `put_tx_meta` with `zakura-client-sqlite` 0.2.0-rc.2.
+[The projection code](../crates/z-engine/src/native/wallet/transparent_pir.rs)
+opens an immediate SQLite transaction.
+The library returns `TransparentSessionTransactionRequired` because it must
+commit lookup privacy holds together with the database changes.
+The engine rolls back the checkpoint.
+
+The engine needs a wallet-owned transaction that can record a mined height
+and transaction index even when the scanner retains no block row at that
+height. It must return a `TxRef`, confirm transaction indexes and remove
+only projection-owned receipts, spends and metadata during a reorg.
+The same transaction must update the engine's extension tables.
+`transactionally_with_extension` permits writes only to extension tables
+through its SQL interface. It cannot perform the required wallet table updates.
+
+This blocks native transparent PIR until the library supports these operations
+and the native projection, sparse block and reorg tests pass.
+
 ### Native historical tree-state compatibility
 
 Local mainnet checks with Zakura 1.6.0 and Zaino 0.10.1 found that

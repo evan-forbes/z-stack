@@ -250,7 +250,8 @@ mod tests {
                 params![reviewed, ID],
             )
             .unwrap();
-            let mut db = WalletDb::from_connection(conn, wallet.network, SystemClock, new_rng());
+            let mut db = WalletDb::from_connection(conn, wallet.network, SystemClock, new_rng())
+                .with_transparent_ledger_mode(TransparentLedgerMode::Public);
             let result = db.transactionally_with_extension(|_, ext| -> anyhow::Result<()> {
                 transaction_review_binding(ext, ID)?;
                 ext.execute("INSERT INTO ext_fixture_reservations VALUES(1)", [])?;
@@ -549,7 +550,8 @@ mod tests {
             2
         );
         prepare(&conn);
-        let mut db = WalletDb::from_connection(conn, wallet.network, SystemClock, new_rng());
+        let mut db = WalletDb::from_connection(conn, wallet.network, SystemClock, new_rng())
+            .with_transparent_ledger_mode(TransparentLedgerMode::Public);
         let before = db.chain_height().unwrap();
         let result = db.transactionally_with_extension(|wdb, ext| -> anyhow::Result<()> {
             wdb.update_chain_tip(20.into())?;
@@ -771,7 +773,8 @@ impl NativeWallet {
         let now = clock()?;
         drop(db);
         let conn = connection(self)?;
-        let mut db = WalletDb::from_connection(conn, self.network, SystemClock, new_rng());
+        let mut db = WalletDb::from_connection(conn, self.network, SystemClock, new_rng())
+            .with_transparent_ledger_mode(TransparentLedgerMode::Public);
         db.transactionally_with_extension(|wdb,ext|->anyhow::Result<()> {
             super::recovery_guard::transaction_recovery_ready(wdb,ext)?;
             #[cfg(feature = "transparent-pir")]
@@ -869,7 +872,8 @@ impl NativeWallet {
         let now = clock()?;
         drop(db);
         let conn = connection(self)?;
-        let mut db = WalletDb::from_connection(conn, self.network, SystemClock, new_rng());
+        let mut db = WalletDb::from_connection(conn, self.network, SystemClock, new_rng())
+            .with_transparent_ledger_mode(TransparentLedgerMode::Public);
         db.transactionally_with_extension(|wdb, ext| -> anyhow::Result<()> {
             super::recovery_guard::transaction_recovery_ready(wdb, ext)?;
             #[cfg(feature = "transparent-pir")]
@@ -986,7 +990,8 @@ impl NativeWallet {
         let now = clock()?;
         drop(db);
         let conn = connection(self)?;
-        let mut db = WalletDb::from_connection(conn, self.network, SystemClock, new_rng());
+        let mut db = WalletDb::from_connection(conn, self.network, SystemClock, new_rng())
+            .with_transparent_ledger_mode(TransparentLedgerMode::Public);
         db.transactionally_with_extension(|wdb, ext| -> anyhow::Result<()> {
             super::recovery_guard::transaction_recovery_ready(wdb, ext)?;
             #[cfg(feature = "transparent-pir")]
@@ -1084,7 +1089,8 @@ impl NativeWallet {
         if now < created || now >= receipt.expires_at {
             return Err(failed("payment_review_expired"));
         }
-        let mut db = WalletDb::from_connection(conn, self.network, SystemClock, new_rng());
+        let mut db = WalletDb::from_connection(conn, self.network, SystemClock, new_rng())
+            .with_transparent_ledger_mode(TransparentLedgerMode::Public);
         let proto = ProposalProto::decode(bytes.as_slice())
             .map_err(|_| failed("payment_storage_failed"))?;
         let prover = crate::params::local_tx_prover()?;

@@ -366,18 +366,23 @@ mod tests {
     #[cfg(feature = "transparent-inputs")]
     #[test]
     fn prove_shield_faucet_p2pkh() {
+        let start = crate::regtest_nu6_3_height();
         let acct = account_from_mnemonic(REGTEST_FAUCET_MNEMONIC, Network::Regtest, 0).unwrap();
-        let mut w = WebWallet::from_account(acct, 1).unwrap();
+        let mut w = WebWallet::from_account(acct, start).unwrap();
         let mut prev = vec![0u8; 32];
-        for h in 1..=2u64 {
+        for h in u64::from(start)..=u64::from(start + 1) {
             let b = empty_block(h, prev);
             prev = b.hash.clone();
             w.apply_compact_block(&b.encode_to_vec()).unwrap();
         }
-        w.apply_utxos_json(
-            r#"{"utxos":[{"txid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","index":0,"script":"76a914d3c0870e8e13a9ec320f1280889127aa15a4c0a188ac","valueZat":625000000,"height":1,"address":"tmV1zYhR2xisn6VWdCNKHpeD4S7L1U1nPH6"}]}"#,
-        )
-        .unwrap();
+        let utxos = serde_json::json!({"utxos":[{
+            "txid": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "index": 0, "script": "76a914d3c0870e8e13a9ec320f1280889127aa15a4c0a188ac",
+            "valueZat": 625000000, "height": start,
+            "address": "tmV1zYhR2xisn6VWdCNKHpeD4S7L1U1nPH6",
+        }]})
+        .to_string();
+        w.apply_utxos_json(&utxos).unwrap();
         scan_address_fixture_structure(&mut w);
         let raw = w
             .prove_shield(REGTEST_FAUCET_MNEMONIC, 1)
@@ -395,7 +400,7 @@ mod tests {
         let pending = w.balance();
         assert_eq!(pending.transparent_available, 0);
         assert!(
-            pending.orchard_pending > 0,
+            pending.ironwood_pending > 0,
             "shield change is pending until mined"
         );
         let hist = w.history(5);
@@ -409,11 +414,7 @@ mod tests {
         assert!(shield.expiry_height.is_some());
         assert_eq!(shield.status(), "pending");
 
-        let n = w
-            .apply_utxos_json(
-                r#"{"utxos":[{"txid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","index":0,"script":"76a914d3c0870e8e13a9ec320f1280889127aa15a4c0a188ac","valueZat":625000000,"height":1,"address":"tmV1zYhR2xisn6VWdCNKHpeD4S7L1U1nPH6"}]}"#,
-            )
-            .unwrap();
+        let n = w.apply_utxos_json(&utxos).unwrap();
         assert_eq!(n, 1);
         assert_eq!(
             w.balance().transparent_available,
@@ -422,29 +423,29 @@ mod tests {
         );
 
         let acct2 = account_from_mnemonic(REGTEST_FAUCET_MNEMONIC, Network::Regtest, 0).unwrap();
-        let mut w2 = WebWallet::from_account(acct2, 1).unwrap();
-        let b1 = empty_block(1, vec![0u8; 32]);
-        let b2 = empty_block(2, b1.hash.clone());
+        let mut w2 = WebWallet::from_account(acct2, start).unwrap();
+        let b1 = empty_block(start.into(), vec![0u8; 32]);
+        let b2 = empty_block((start + 1).into(), b1.hash.clone());
         w2.apply_compact_block(&b1.encode_to_vec()).unwrap();
         w2.apply_compact_block(&b2.encode_to_vec()).unwrap();
         let hits = w2.apply_raw_tx(&raw).unwrap();
         assert!(hits > 0);
         assert!(
-            w2.balance().orchard_pending > 0,
-            "mempool inbound orchard shows as pending"
+            w2.balance().ironwood_pending > 0,
+            "mempool inbound ironwood shows as pending"
         );
 
-        let pending_orchard = pending.orchard_pending;
+        let pending_ironwood = pending.ironwood_pending;
         let batch_block = w
             .mined_raw_tx_block(&raw, 1_700_000_000)
             .unwrap_or_else(|e| panic!("compact block for shield: {e}"));
         let mut discovered = WebWallet::from_account(
             account_from_mnemonic(REGTEST_FAUCET_MNEMONIC, Network::Regtest, 0).unwrap(),
-            1,
+            start,
         )
         .unwrap();
-        let d1 = empty_block(1, vec![0u8; 32]);
-        let d2 = empty_block(2, d1.hash.clone());
+        let d1 = empty_block(start.into(), vec![0u8; 32]);
+        let d2 = empty_block((start + 1).into(), d1.hash.clone());
         discovered.apply_compact_block(&d1.encode_to_vec()).unwrap();
         discovered.apply_compact_block(&d2.encode_to_vec()).unwrap();
         let found = discovered
@@ -457,7 +458,7 @@ mod tests {
         let discovered_row = discovered
             .history(5)
             .into_iter()
-            .find(|entry| entry.mined_height == Some(3))
+            .find(|entry| entry.mined_height == Some(start + 2))
             .expect("batch-scanned receipt");
         assert_eq!(
             discovered_row.block_time,
@@ -468,22 +469,22 @@ mod tests {
         let mined = w
             .apply_mined_raw_tx(&raw, 1_700_000_000)
             .unwrap_or_else(|e| panic!("mine pending shield: {e}"));
-        assert_eq!(mined.height, 3);
+        assert_eq!(mined.height, start + 2);
         assert!(w.cached_scan_keys.is_some());
         let after = w.balance();
         assert!(
-            after.orchard_available >= pending_orchard,
+            after.ironwood_available >= pending_ironwood,
             "mined shield change should be spendable under MIN policy (avail={} pending_before={})",
-            after.orchard_available,
-            pending_orchard
+            after.ironwood_available,
+            pending_ironwood
         );
         assert_eq!(
-            after.orchard_pending, 0,
-            "pending orchard should clear once the compact block is applied"
+            after.ironwood_pending, 0,
+            "pending ironwood should clear once the compact block is applied"
         );
         let hist = w.history(5);
         assert_eq!(hist[0].status(), "mined");
-        assert_eq!(hist[0].mined_height, Some(3));
+        assert_eq!(hist[0].mined_height, Some(start + 2));
         assert_eq!(hist[0].block_time, Some(1_700_000_000));
         assert_eq!(hist[0].confirmations, Some(1));
     }

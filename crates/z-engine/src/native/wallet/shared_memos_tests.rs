@@ -1,6 +1,6 @@
 use super::super::{
-    new_rng, open_wallet_db, LightServer, SystemClock, UnlockPolicy, WalletDb, WalletMeta,
-    WalletPaths,
+    new_rng, open_wallet_db, LightServer, SystemClock, TransparentLedgerMode, UnlockPolicy,
+    WalletDb, WalletMeta, WalletPaths,
 };
 use super::*;
 use crate::{
@@ -552,6 +552,7 @@ async fn rediscovery_row_decode_error_keeps_authenticated_empty_memo_unknown() {
     conn.pragma_update(None, "query_only", true).unwrap();
     let changes = conn.total_changes();
     let db = WalletDb::from_connection(&conn, Network::Regtest, SystemClock, new_rng())
+        .with_transparent_ledger_mode(TransparentLedgerMode::Public)
         .with_enhancement_mode(EnhancementMode::PrivateIronwood);
     assert!(db
         .transaction_enhancement_work()

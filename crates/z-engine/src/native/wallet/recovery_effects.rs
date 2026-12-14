@@ -510,9 +510,7 @@ impl FundingSource {
         match self.pool {
             FundingPool::Orchard => key.orchard().map(|k| k.to_ovk(Scope::External).into()),
             FundingPool::Sapling => key.sapling().map(|k| k.to_ovk(Scope::External).into()),
-            FundingPool::Transparent => key
-                .transparent()
-                .map(|k| k.external_ovk().as_bytes().into()),
+            FundingPool::Transparent => key.p2pkh().map(|k| k.external_ovk().as_bytes().into()),
         }
         .ok_or_else(invalid)
     }

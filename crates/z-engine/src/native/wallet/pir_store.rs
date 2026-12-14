@@ -489,7 +489,8 @@ impl<'a> NativePirStore<'a> {
             return Err(corrupt());
         }
         read.commit().map_err(io)?;
-        let db = WalletDb::from_connection(conn, wallet.network, SystemClock, new_rng());
+        let db = WalletDb::from_connection(conn, wallet.network, SystemClock, new_rng())
+            .with_transparent_ledger_mode(TransparentLedgerMode::Public);
         Ok(Self {
             db,
             state,

@@ -614,6 +614,30 @@ mod tests {
     use transparent_events::{ReceiveEvent, SpendEvent, Txid};
     use z_transparent_pir_v2::Coverage;
 
+    // The process caches regtest activation heights. Isolate proving fixtures
+    // so their upgrade schedules cannot affect parallel tests.
+    fn run_with_nu6_3(test: &str, height: u32) -> bool {
+        if crate::regtest_nu6_3_height() == height {
+            return false;
+        }
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                &format!("web::store::transparent_pir_impl::tests::{test}"),
+            ])
+            .env("Z_STACK_REGTEST_NU6_3", height.to_string())
+            .env_remove("Z_STACK_REGTEST_NU7")
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            output.status.success() && stdout.contains("1 passed"),
+            "{stdout}{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        true
+    }
+
     pub(super) fn wallet() -> WebWallet {
         let mut w = WebWallet::from_account(
             account_from_mnemonic(REGTEST_FAUCET_MNEMONIC, Network::Regtest, 0).unwrap(),
@@ -1095,6 +1119,12 @@ mod tests {
     }
     #[test]
     fn independently_verified_inputs_can_shield_after_pir_enrollment() {
+        if run_with_nu6_3(
+            "independently_verified_inputs_can_shield_after_pir_enrollment",
+            4,
+        ) {
+            return;
+        }
         for compact in [true, false] {
             let mut w = wallet();
             let mut unverified = receive();
@@ -3766,6 +3796,9 @@ mod tests {
     #[cfg(feature = "native")]
     #[test]
     fn confirmed_conflict_preserves_shielded_child_origin_after_actual_mining_rewind_and_cold() {
+        if run_with_nu6_3("confirmed_conflict_preserves_shielded_child_origin_after_actual_mining_rewind_and_cold", 5) {
+            return;
+        }
         use zcash_client_backend::data_api::{SentTransaction, WalletWrite};
         use zcash_primitives::transaction::Transaction;
         let (mut w, parent) = builder_mixed_fixture_pool(true, false);

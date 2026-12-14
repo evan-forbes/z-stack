@@ -83,6 +83,9 @@ mod tests {
             zcash_client_sqlite::util::SystemClock,
             rand::rand_core::UnwrapErr(rand::rngs::SysRng),
         )
+        .with_transparent_ledger_mode(
+            zcash_client_backend::data_api::transparent_ledger::TransparentLedgerMode::Public,
+        )
     }
 
     struct Pair {
@@ -284,10 +287,19 @@ mod tests {
             INSERT INTO transparent_received_output_spends (transparent_received_output_id, transaction_id) SELECT id, 100 FROM transparent_received_outputs WHERE value_zat=40000;
             INSERT INTO transparent_spend_map (spending_transaction_id, prevout_txid, prevout_output_index) SELECT 100, txid, 0 FROM transactions WHERE id_tx=(SELECT transaction_id FROM transparent_received_outputs WHERE value_zat=50000);
             UPDATE transactions SET mined_height=NULL, block=NULL, confirmed_unmined_at_height=210 WHERE id_tx=(SELECT transaction_id FROM transparent_received_outputs WHERE value_zat=30000);");
+        // Reorgs can change the mined height. The outpoint fixes the amount.
+        let conflicting = output(1, external[0], account, None, 11_000);
+        assert!(pair
+            .old
+            .put_received_transparent_utxo(&conflicting)
+            .is_err());
+        assert!(refresh_transparent_outputs(&mut pair.new, &[conflicting]).is_err());
+        pair.assert_equal();
+
         let updated = [
-            output(1, external[0], account, None, 11_000), // unknown height must retain mined height
+            output(1, external[0], account, None, 10_000), // unknown height must retain mined height
             output(2, external[0], account, Some(15), 20_000), // pending becomes mined
-            output(3, *external.last().unwrap(), account, Some(12), 31_000), // lower-height reorg
+            output(3, *external.last().unwrap(), account, Some(12), 30_000), // lower-height reorg
             output(4, internal[0], account, Some(20), 40_000),
             output(5, internal[0], account, Some(20), 50_000),
             output(6, second[0], pair.accounts[0], Some(20), 60_000),
@@ -296,7 +308,7 @@ mod tests {
         pair.apply(&updated); // Repeated refresh must preserve spend and lock metadata too.
         let conn = Connection::open(&pair.new_path).unwrap();
         assert_eq!(conn.query_row("SELECT max_observed_unspent_height FROM transparent_received_outputs WHERE value_zat=40000", [], |r| r.get::<_, u32>(0)).unwrap(), 79);
-        assert_eq!(conn.query_row("SELECT max_observed_unspent_height FROM transparent_received_outputs WHERE value_zat=11000", [], |r| r.get::<_, u32>(0)).unwrap(), 250);
+        assert_eq!(conn.query_row("SELECT max_observed_unspent_height FROM transparent_received_outputs WHERE value_zat=10000", [], |r| r.get::<_, u32>(0)).unwrap(), 250);
         assert_eq!(conn.query_row("SELECT block FROM transactions WHERE id_tx=(SELECT transaction_id FROM transparent_received_outputs WHERE value_zat=20000)", [], |r| r.get::<_, u32>(0)).unwrap(), 15);
         assert_eq!(
             pair.new.get_locked_outputs(pair.accounts[0]).unwrap(),

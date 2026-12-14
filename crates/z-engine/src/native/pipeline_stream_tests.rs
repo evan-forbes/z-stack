@@ -777,7 +777,7 @@ async fn memo_metadata_endpoint_reorg_uses_real_compatible_checkpoint() {
         .unwrap(),
         0
     );
-    let expected: u32 = conn
+    let last_block_checkpoint: u32 = conn
         .query_row(
             "SELECT MAX(b.height) FROM blocks b
          JOIN orchard_tree_checkpoints c ON c.checkpoint_id=b.height
@@ -786,7 +786,18 @@ async fn memo_metadata_endpoint_reorg_uses_real_compatible_checkpoint() {
             |row| row.get(0),
         )
         .unwrap();
-    assert!(expected == 910);
+    assert_eq!(last_block_checkpoint, 910);
+    // SQLite also accepts a checkpoint without a matching blocks row.
+    // The scan stores one immediately before the receipt at 950.
+    let expected: u32 = conn
+        .query_row(
+            "SELECT MAX(checkpoint_id) FROM orchard_tree_checkpoints WHERE checkpoint_id <= 990",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(expected, 949);
+    assert!(db.block_metadata(expected.into()).unwrap().is_none());
     assert_eq!(
         super::super::wallet::rewind_target(&path, 990).unwrap(),
         Some(990)

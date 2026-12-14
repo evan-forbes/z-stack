@@ -640,7 +640,7 @@ fn composed_native_web_scope_growth_accepts_lower_core_frontier_and_cold_recover
             .unwrap()
             .to_unified_full_viewing_key();
     let public = native_future_key
-        .transparent()
+        .p2pkh()
         .unwrap()
         .derive_address_pubkey(
             transparent::keys::TransparentKeyScope::EXTERNAL,
