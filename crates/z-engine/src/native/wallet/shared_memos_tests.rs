@@ -90,6 +90,7 @@ fn scanned_fixture(private_only: bool, public_memo: &str, sparse: bool, enrolled
             },
             |sapling| sapling,
             |orchard| orchard,
+            |pq| pq,
         )
         .freeze()
         .unwrap();

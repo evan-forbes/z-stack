@@ -34,7 +34,8 @@ pub(super) fn work(
                 pending.insert(failure.txid);
             }
             TransactionEnhancementWork::Private(EnhancePirWork::Suspended(
-                EnhancePirSuspension::OutgoingNotRecoverable(request),
+                EnhancePirSuspension::OutgoingNotRecoverable(request)
+                | EnhancePirSuspension::Rejected(request),
             )) => {
                 unavailable.insert(request.request_id().txid());
             }

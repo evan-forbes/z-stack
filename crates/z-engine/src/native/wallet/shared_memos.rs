@@ -78,7 +78,7 @@ fn work_txid(work: &TransactionEnhancementWork, include_private: bool) -> Option
             Some(req.request_id().txid())
         }
         TransactionEnhancementWork::Private(EnhancePirWork::Suspended(
-            EnhancePirSuspension::OutgoingNotRecoverable(req),
+            EnhancePirSuspension::OutgoingNotRecoverable(req) | EnhancePirSuspension::Rejected(req),
         )) if include_private => Some(req.request_id().txid()),
         TransactionEnhancementWork::Private(EnhancePirWork::Suspended(
             EnhancePirSuspension::Discovery(failure),
