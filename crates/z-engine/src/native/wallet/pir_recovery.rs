@@ -367,7 +367,8 @@ fn expected_events(
             let transaction_index =
                 u16::try_from(index).map_err(|_| failed("native_recovery_blocks_invalid"))?;
             let bundle = tx.transparent_bundle();
-            let coinbase = bundle.is_some_and(|b| b.is_coinbase());
+            // A v7 coinbase has no transparent inputs; ask the transaction.
+            let coinbase = tx.is_coinbase();
             let fee = if coinbase {
                 FeeState::NotApplicable
             } else {
@@ -1003,7 +1004,7 @@ impl NativeWallet {
                     }
                     if let Some((height,index)) = locator { tx.execute("INSERT INTO expected_locators VALUES(?1,?2,?3)",rusqlite::params![height,index,id.as_ref().as_slice()])?; }
                     if let Some(b) = transaction.transparent_bundle() {
-                        if !b.is_coinbase() { for input in &b.vin { let p=input.prevout(); tx.execute("INSERT INTO expected_transparent_spends VALUES(?1,?2,?3)",rusqlite::params![p.hash().as_slice(),p.n(),id.as_ref().as_slice()])?; } }
+                        if !transaction.is_coinbase() { for input in &b.vin { let p=input.prevout(); tx.execute("INSERT INTO expected_transparent_spends VALUES(?1,?2,?3)",rusqlite::params![p.hash().as_slice(),p.n(),id.as_ref().as_slice()])?; } }
                         for (index,output) in b.vout.iter().enumerate() { tx.execute("INSERT INTO expected_outputs VALUES(?1,?2,?3,?4)",rusqlite::params![id.as_ref().as_slice(),index,output.script_pubkey().0.0,u64::from(output.value())])?; }
                     }
                     Ok(())
@@ -1011,7 +1012,7 @@ impl NativeWallet {
                 for block in &evidence.blocks { for (index,transaction) in block.vtx().iter().enumerate() { add(transaction,Some((u32::from(block.claimed_height()),index)))?; } }
                 let mut previous=BTreeMap::<OutPoint,TxOut>::new();
                 for block in &evidence.blocks { for (index,transaction) in block.vtx().iter().enumerate() {
-                    let fee=if transaction.transparent_bundle().is_some_and(|b|b.is_coinbase()) { None } else { transaction.fee_paid::<anyhow::Error,_>(|outpoint|Ok(previous.get(outpoint).map(|o|o.value())))?.map(u64::from) };
+                    let fee=if transaction.is_coinbase() { None } else { transaction.fee_paid::<anyhow::Error,_>(|outpoint|Ok(previous.get(outpoint).map(|o|o.value())))?.map(u64::from) };
                     tx.execute("UPDATE transactions SET fee=?1,expiry_height=?2,mined_height=?3,tx_index=?4 WHERE txid=?5",rusqlite::params![fee,u32::from(transaction.expiry_height()),u32::from(block.claimed_height()),index,transaction.txid().as_ref().as_slice()])?;
                     if let Some(bundle)=transaction.transparent_bundle() { for (index,output) in bundle.vout.iter().enumerate() { previous.insert(OutPoint::new(*transaction.txid().as_ref(),u32::try_from(index)?),output.clone()); } }
                 } }

@@ -258,9 +258,9 @@ fn needs_classification(
     };
     let tx = validated_transaction(raw, network, height, txid)
         .map_err(|_| rusqlite::Error::InvalidQuery)?;
-    Ok(tx
-        .transparent_bundle()
-        .is_some_and(|bundle| bundle.is_coinbase()))
+    // A v7 coinbase has no transparent inputs, so the transparent bundle alone
+    // cannot identify it.
+    Ok(tx.is_coinbase())
 }
 
 fn could_be_immature(height: u32, target: u32) -> bool {
@@ -505,6 +505,55 @@ mod tests {
         script.write(&mut raw).unwrap();
         raw.extend(0u32.to_le_bytes());
         raw
+    }
+
+    #[test]
+    fn v7_coinbase_without_transparent_inputs_needs_classification() {
+        use transparent::bundle::{Authorized as TransparentAuthorized, Bundle, TxOut};
+        use zcash_primitives::transaction::{
+            v7::{CoinbaseBundle, V7Fields},
+            Authorized, TransactionData,
+        };
+        use zcash_protocol::value::{ZatBalance, Zatoshis};
+
+        let height = 3_685_000;
+        assert_eq!(
+            BranchId::for_height(&Network::Mainnet, height.into()),
+            BranchId::Nu8
+        );
+        let subsidy = Zatoshis::from_u64(50_000).unwrap();
+        let transparent = Bundle {
+            vin: vec![],
+            vout: vec![TxOut::new(
+                subsidy,
+                transparent::address::Script(zcash_script::script::Code(vec![0x51])),
+            )],
+            authorization: TransparentAuthorized,
+        };
+        let mut fields = V7Fields::default();
+        fields.coinbase_bundle =
+            Some(CoinbaseBundle::new(height.into(), subsidy, vec![], vec![], None).unwrap());
+        fields.value_deltas.coinbase = ZatBalance::from(subsidy);
+        fields.value_deltas.transparent = -ZatBalance::from(subsidy);
+        let tx = TransactionData::<Authorized>::from_parts_v7(
+            BranchId::Nu8,
+            0,
+            height.into(),
+            Some(transparent),
+            None,
+            None,
+            None,
+            fields,
+        )
+        .unwrap()
+        .freeze()
+        .unwrap();
+        assert!(!tx.transparent_bundle().unwrap().is_coinbase());
+        let mut raw = Vec::new();
+        tx.write(&mut raw).unwrap();
+        assert!(
+            needs_classification(Some(&raw), Network::Mainnet, height.into(), tx.txid()).unwrap()
+        );
     }
 
     #[test]
