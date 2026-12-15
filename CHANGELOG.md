@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Use the NU8 consensus branch for payments that target mainnet block 3,685,000, testnet block 4,726,000 or later. Both engines build on Zakura Common 7.0.0 and wallet-libraries 0.2.0-rc.2, and parse v7 transactions, including v7 coinbases. Building requires Rust 1.97.
+- Back up native wallets before opening them with this release. The SQLite migration can prevent a downgrade.
+- From NU8, a payment with Sapling outputs can spend only Sapling funds. Pay a unified address with an Orchard receiver instead. See `docs/UPSTREAM.md`.
+- The browser wallet now places the spend anchor at `target - 1 - confirmations`, as the native wallet does. A received note becomes spendable one block later than before.
+- The SDK `regtestNu63Height` default changes from 1,000,000 to 100, and the compose and native regtest fixtures activate NU6.3 at 100. Common 7 cannot prove Orchard before NU6.3. The compose volumes have new names, so `pnpm regtest:up` starts a fresh chain.
+
 ## 0.1.0-alpha.16
 
 - Fix spending from a browser wallet restored with a viewing key narrower than its seed's, such as an Orchard-only UFVK. Unlock accepted the phrase, but every send, including a send to a transparent address, then failed with "Wallet does not contain an account corresponding to the provided spending key" and broadcast nothing. Building a transaction now accepts the same phrases unlock does: the phrase's viewing key must contain every item of the wallet's viewing key, unchanged. Other phrases are still refused, and hardware-wallet accounts still match only their exact viewing key. The native wallet was not affected.

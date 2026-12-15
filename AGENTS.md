@@ -38,8 +38,8 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup and checks, and
 - Registration and backup policies must remain explicit. Automatic shielding and
   transaction-ID memo retrieval are opt-in; do not change privacy defaults silently.
 - Match every regtest client's activation schedule to its fixture. Compose and
-  native fixtures use different NU6.3 heights; do not run competing funded tests
-  against the same faucet.
+  native fixtures both activate NU6.3 at height 100 by default; do not run
+  competing funded tests against the same faucet.
 
 ## Changes and verification
 
