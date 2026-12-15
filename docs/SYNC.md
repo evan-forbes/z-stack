@@ -150,6 +150,13 @@ runs for native SQLite or encoded leaves for web snapshots. This prevents unused
 duplicate outputs accumulating across batches and being copied by native's
 transactional candidate clones. Output selection does not change shard retention.
 
+Native and browser wallets spend from an anchor at
+`target height - 1 - trusted confirmations`, as the wallet-libraries rc.2
+contract specifies. A note mined above that anchor has no witness there, so
+both wallets report it as pending and do not select it. On mainnet and testnet
+the anchor is three blocks below the tip. On regtest it is one block below the
+tip, so a note becomes spendable one block after the block that mines it.
+
 A sparse scan still needs current checkpoints in every pool. Zakura selects a
 common Sapling/Orchard anchor, so an empty Sapling tree must advance alongside an
 Orchard receipt. After flushing retained leaves, the engine installs checkpoints
