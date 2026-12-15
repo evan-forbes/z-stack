@@ -479,7 +479,7 @@ mod tests {
         // The MIN-policy anchor trails the tip by one block, so the change
         // becomes spendable once the next block is scanned.
         let tip_hash = from_hex(w.hash_at(start + 2).unwrap()).unwrap();
-        w.apply_compact_block(&empty_block((start + 3).into(), tip_hash).encode_to_vec())
+        w.apply_compact_block(&empty_block_no_meta((start + 3).into(), tip_hash).encode_to_vec())
             .unwrap();
         let after = w.balance();
         assert!(

@@ -1127,6 +1127,11 @@ mod tests {
         }
         for compact in [true, false] {
             let mut w = wallet();
+            // A scanned wallet records tree sizes for each block. The
+            // MIN-policy shield anchor is block 2, one below the tip.
+            for height in 1..=3 {
+                w.record_tree_size(height);
+            }
             let mut unverified = receive();
             if let TransparentEvent::Receive(e) = &mut unverified {
                 e.txid = Txid([3; 32]);
@@ -3806,7 +3811,19 @@ mod tests {
         parent.write(&mut parent_raw).unwrap();
         let mut parent_block = w.mined_raw_tx_block(&parent_raw, 1).unwrap();
         parent_block.prev_hash = vec![3; 32];
+        // The MIN-policy anchor trails the tip by one block, so the parent's
+        // Orchard note becomes spendable once block 5 is scanned.
+        let next_block = zcash_client_backend::proto::compact_formats::CompactBlock {
+            height: 5,
+            hash: vec![5; 32],
+            prev_hash: parent_block.hash.clone(),
+            time: 1,
+            ..Default::default()
+        };
         w.apply_compact_blocks_blob(&super::super::super::encode_delimited([parent_block]))
+            .unwrap();
+        assert_eq!(w.balance().orchard_pending, 30000);
+        w.apply_compact_blocks_blob(&super::super::super::encode_delimited([next_block]))
             .unwrap();
         assert_eq!(w.balance().orchard_available, 30000);
         let destination = w.unified_address().to_owned();
@@ -3836,7 +3853,7 @@ mod tests {
         cold.store_transactions_to_be_sent(&[SentTransaction::new(
             &child,
             std::time::UNIX_EPOCH.into(),
-            5.into(),
+            6.into(),
             0,
             &[],
             fee,
