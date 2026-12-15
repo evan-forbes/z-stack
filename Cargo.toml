@@ -29,9 +29,9 @@ zcash_primitives = { version = "=7.0.0", package = "zakura-primitives", default-
 zcash_proofs = { version = "=7.0.0", package = "zakura-proofs", default-features = false }
 
 # --- Zakura wallet-libraries ---
-zcash_client_backend = { version = "=0.2.0-rc.2", package = "zakura-client-backend", default-features = false }
-zcash_client_sqlite = { version = "=0.2.0-rc.2", package = "zakura-client-sqlite", default-features = false }
-pczt = { version = "=0.2.0-rc.2", package = "zakura-pczt", default-features = false }
+zcash_client_backend = { version = "=0.2.0-rc.3", package = "zakura-client-backend", default-features = false }
+zcash_client_sqlite = { version = "=0.2.0-rc.3", package = "zakura-client-sqlite", default-features = false }
+pczt = { version = "=0.2.0-rc.3", package = "zakura-pczt", default-features = false }
 
 # --- Workspace crates ---
 z-engine = { path = "crates/z-engine", default-features = false }

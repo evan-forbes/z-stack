@@ -13,9 +13,9 @@ Zakura and upstream Orchard implementations in one wallet.
 | `zcash_keys` | `zakura-keys` | `=7.0.0` | workspace |
 | `zcash_primitives` | `zakura-primitives` | `=7.0.0` | workspace |
 | `zcash_proofs` | `zakura-proofs` | `=7.0.0` | workspace, optional native proving |
-| `zcash_client_backend` | `zakura-client-backend` | `0.2.0-rc.2` | workspace |
-| `zcash_client_sqlite` | `zakura-client-sqlite` | `0.2.0-rc.2` | workspace, native |
-| `pczt` | `zakura-pczt` | `0.2.0-rc.2` | workspace, hardware/native |
+| `zcash_client_backend` | `zakura-client-backend` | `0.2.0-rc.3` | workspace |
+| `zcash_client_sqlite` | `zakura-client-sqlite` | `0.2.0-rc.3` | workspace, native |
+| `pczt` | `zakura-pczt` | `0.2.0-rc.3` | workspace, hardware/native |
 | `sapling` | `zakura-sapling-crypto` | `=7.0.0` | z-engine |
 | `jubjub` | `zakura-jubjub` | `=7.0.0` | z-engine, patched |
 | `bls12_381` | `zakura-bls12-381` | `=7.0.0` | z-engine, patched |
@@ -43,7 +43,7 @@ The browser compares the server branch at the tip with the engine schedule.
 It checks the next block separately before it proves or submits a payment.
 
 From NU8, a transaction with a Sapling output can spend only Sapling notes.
-Wallet-libraries rc.2 enforces this rule when it selects inputs. A payment to a
+Wallet-libraries rc.3 enforces this rule when it selects inputs. A payment to a
 Sapling-only address therefore fails unless Sapling notes cover the payment and
 its fee. The browser engine does not spend Sapling notes, so every browser
 payment to a Sapling-only address fails from NU8. The native engine can still
@@ -86,7 +86,7 @@ separate from the SDK dependency graph and is not a production server release.
 ### Native transparent PIR checkpoint blocker
 
 The optional native `transparent-pir` feature cannot apply checkpoints that
-call `put_tx_meta` with `zakura-client-sqlite` 0.2.0-rc.2.
+call `put_tx_meta` with `zakura-client-sqlite` 0.2.0-rc.3.
 [The projection code](../crates/z-engine/src/native/wallet/transparent_pir.rs)
 opens an immediate SQLite transaction.
 The library returns `TransparentSessionTransactionRequired` because it must
@@ -111,7 +111,7 @@ Local mainnet checks with Zakura 1.6.0 and Zaino 0.10.1 found that
 `GetBlock` at that height and `GetTreeState` by its block hash succeeded.
 The returned tree state matched the requested height, network and display-order
 block hash. This is a server selector compatibility issue, independent of the
-pinned `zakura-client-backend` 0.2.0-rc.2 parser.
+pinned `zakura-client-backend` 0.2.0-rc.3 parser.
 
 `z-engine` handles this in `native/tree_state.rs`, without patching upstream
 crates or selecting another endpoint. It first requests the exact height. On an
@@ -219,9 +219,9 @@ vendored tree without updating its reproducible patch.
 | Older Zaino `GetSubtreeRoots` protocols lack `ironwood = 2`. Ironwood subtree support depends on the server version and network. | Native sync requests Ironwood roots except on regtest. An InvalidArgument answer still becomes an empty stream in `LwdChannel`. `Z_STACK_SKIP_IRONWOOD_SUBTREES=1\|0` overrides this. The web pipe decides from its `--network` too, and the WASM client requests Ironwood roots except on regtest. |
 | Zaino 0.10.0 `GetSubtreeRoots` calls `getblock` (verbosity 1) once per root, one at a time, under a 30 s × 4 stream deadline. On an archive node that is 0.2–1.5 s per historical root, so a request for every root from shard 0 on mainnet never completes. | Native requests roots from the scan-start shard, in small concurrent pages delivered in order, and waits at most 2 s once the scan is done. Worth an upstream Zaino fix: only the completing height and root are needed, and the validator's `z_getsubtreesbyindex` already returns both in milliseconds. |
 | Zaino 0.8/0.10 regtest `SendTransaction` on local fixtures (`InternalServerError: error receiving data from backing node`) | On regtest, `NativeWallet` submits via Zebra `sendrawtransaction` (`LightServer::zebra_rpc_url`). The funded browser fixture uses the same guarded validator fallback; LWD submit remains the path for remote servers. |
-| `zakura-client-sqlite` 0.2.0-rc.2 `FsBlockDb` lacks `BlockCache` | `FsBlockCache` in `z-engine` (`wallet-data/blocks/*.pb`) |
+| `zakura-client-sqlite` 0.2.0-rc.3 `FsBlockDb` lacks `BlockCache` | `FsBlockCache` in `z-engine` (`wallet-data/blocks/*.pb`) |
 | sqlite orchard feature omits `pczt/io-finalizer` needed by migration | We enable `pczt` features ourselves for unification |
-| Common packages share the **7.0.0** release | Wallet backend, SQLite and PCZT rc.2 use the same Common family. Native enhancement and status queues are separate; private-routed work is never sent through a public transport. |
+| Common packages share the **7.0.0** release | Wallet backend, SQLite and PCZT rc.3 use the same Common family. Native enhancement and status queues are separate; private-routed work is never sent through a public transport. |
 | `zakura-client-memory` is crates.io-reserved `0.0.0` | WASM uses `z-engine::web` snapshot + `scan_block` + in-memory shardtrees / `WalletWrite`. Do **not** take crates.io `zcash_client_memory` (upstream orchard). Swap the store when Zakura publishes the memory backend. |
 
 Native selective shard scanning uses public `zakura-client-backend::data_api::ll::wallet::put_blocks_rows` (notes/txs) then hashes only birthday, marked, and tip shards. Not a fork.

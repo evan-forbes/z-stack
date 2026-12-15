@@ -1,7 +1,7 @@
 {
   "target": "wasm32-unknown-unknown",
   "edges": "normal,build",
-  "cargoLockSha256": "7ddbc7f6d3703f3deb15c81675d0a4a53de6db2f83ee604eea0291af188b8a46",
+  "cargoLockSha256": "13f1f6c267f1f473aaaccd39e2b5a71fa7b5a5ab74edd5d5762c296f07770da3",
   "dependencies": [
     {
       "name": "aead",
@@ -3625,20 +3625,20 @@
     },
     {
       "name": "zakura-client-backend",
-      "version": "0.2.0-rc.2",
+      "version": "0.2.0-rc.3",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/zakura-client-backend/0.2.0-rc.2",
+      "source": "https://crates.io/crates/zakura-client-backend/0.2.0-rc.3",
       "repository": "https://github.com/zakura-core/wallet-libraries",
       "texts": [
         {
           "file": "LICENSE-APACHE",
           "sha256": "3708458dee7f359ac6c9c5558023ed481be87e5372c43ebd7f2ca7ad23c12026",
-          "origin": "https://docs.rs/crate/zakura-client-backend/0.2.0-rc.2/source/LICENSE-APACHE"
+          "origin": "https://docs.rs/crate/zakura-client-backend/0.2.0-rc.3/source/LICENSE-APACHE"
         },
         {
           "file": "LICENSE-MIT",
           "sha256": "5746c0bdf1827f3ae16352345242bd67da23fda8e2d7e504264bc1aaea21c678",
-          "origin": "https://docs.rs/crate/zakura-client-backend/0.2.0-rc.2/source/LICENSE-MIT"
+          "origin": "https://docs.rs/crate/zakura-client-backend/0.2.0-rc.3/source/LICENSE-MIT"
         }
       ]
     },
@@ -3798,20 +3798,20 @@
     },
     {
       "name": "zakura-one-time-ivk",
-      "version": "0.2.0-rc.2",
+      "version": "0.2.0-rc.3",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/zakura-one-time-ivk/0.2.0-rc.2",
+      "source": "https://crates.io/crates/zakura-one-time-ivk/0.2.0-rc.3",
       "repository": "https://github.com/zakura-core/wallet-libraries",
       "texts": [
         {
           "file": "LICENSE-APACHE",
           "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
-          "origin": "https://docs.rs/crate/zakura-one-time-ivk/0.2.0-rc.2/source/LICENSE-APACHE"
+          "origin": "https://docs.rs/crate/zakura-one-time-ivk/0.2.0-rc.3/source/LICENSE-APACHE"
         },
         {
           "file": "LICENSE-MIT",
           "sha256": "bf145b7a25b6cc65f07176f8b8a6e789ca1d1c762bfbd3c53450bf8031ef5291",
-          "origin": "https://docs.rs/crate/zakura-one-time-ivk/0.2.0-rc.2/source/LICENSE-MIT"
+          "origin": "https://docs.rs/crate/zakura-one-time-ivk/0.2.0-rc.3/source/LICENSE-MIT"
         }
       ]
     },
@@ -3905,47 +3905,47 @@
     },
     {
       "name": "zakura-pczt",
-      "version": "0.2.0-rc.2",
+      "version": "0.2.0-rc.3",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/zakura-pczt/0.2.0-rc.2",
+      "source": "https://crates.io/crates/zakura-pczt/0.2.0-rc.3",
       "repository": "https://github.com/zakura-core/wallet-libraries",
       "texts": [
         {
           "file": "LICENSE-APACHE",
           "sha256": "3708458dee7f359ac6c9c5558023ed481be87e5372c43ebd7f2ca7ad23c12026",
-          "origin": "https://docs.rs/crate/zakura-pczt/0.2.0-rc.2/source/LICENSE-APACHE"
+          "origin": "https://docs.rs/crate/zakura-pczt/0.2.0-rc.3/source/LICENSE-APACHE"
         },
         {
           "file": "LICENSE-MIT",
           "sha256": "bf145b7a25b6cc65f07176f8b8a6e789ca1d1c762bfbd3c53450bf8031ef5291",
-          "origin": "https://docs.rs/crate/zakura-pczt/0.2.0-rc.2/source/LICENSE-MIT"
+          "origin": "https://docs.rs/crate/zakura-pczt/0.2.0-rc.3/source/LICENSE-MIT"
         }
       ]
     },
     {
       "name": "zakura-pir-protocol",
-      "version": "0.2.0-rc.2",
+      "version": "0.2.0-rc.3",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/zakura-pir-protocol/0.2.0-rc.2",
+      "source": "https://crates.io/crates/zakura-pir-protocol/0.2.0-rc.3",
       "repository": "https://github.com/zakura-core/wallet-libraries",
       "texts": [
         {
           "file": "LICENSE-APACHE",
           "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
-          "origin": "https://docs.rs/crate/zakura-pir-protocol/0.2.0-rc.2/source/LICENSE-APACHE"
+          "origin": "https://docs.rs/crate/zakura-pir-protocol/0.2.0-rc.3/source/LICENSE-APACHE"
         },
         {
           "file": "LICENSE-MIT",
           "sha256": "bf145b7a25b6cc65f07176f8b8a6e789ca1d1c762bfbd3c53450bf8031ef5291",
-          "origin": "https://docs.rs/crate/zakura-pir-protocol/0.2.0-rc.2/source/LICENSE-MIT"
+          "origin": "https://docs.rs/crate/zakura-pir-protocol/0.2.0-rc.3/source/LICENSE-MIT"
         }
       ]
     },
     {
       "name": "zakura-pq-keys",
-      "version": "0.2.0-rc.2",
+      "version": "0.2.0-rc.3",
       "license": "MIT OR Apache-2.0",
-      "source": "https://crates.io/crates/zakura-pq-keys/0.2.0-rc.2",
+      "source": "https://crates.io/crates/zakura-pq-keys/0.2.0-rc.3",
       "repository": "https://github.com/zakura-core/wallet-libraries",
       "texts": [
         {

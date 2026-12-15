@@ -26,7 +26,7 @@ python3 scripts/license-inventory.py --check
 
 The generator is offline and fails for unaudited missing texts. Supplemental
 texts in `licenses/upstream` come from pinned sources listed in `sources.json`.
-Some published crates omit legal files. The PCZT rc.2 archive includes its license files.
+Some published crates omit legal files. The PCZT rc.3 archive includes its license files.
 The inventory uses the retained SPDX CC0-1.0 text for `zakura-filters` and
 the retained SPDX Apache-2.0 text for `zakura-pq-keys` and `zakura-orchard-legacy`.
 These packages declare those licenses but omit the texts from their archives.

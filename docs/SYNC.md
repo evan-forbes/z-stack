@@ -151,7 +151,7 @@ duplicate outputs accumulating across batches and being copied by native's
 transactional candidate clones. Output selection does not change shard retention.
 
 Native and browser wallets spend from an anchor at
-`target height - 1 - trusted confirmations`, as the wallet-libraries rc.2
+`target height - 1 - trusted confirmations`, as the wallet-libraries rc.3
 contract specifies. A note mined above that anchor has no witness there, so
 both wallets report it as pending and do not select it. On mainnet and testnet
 the anchor is three blocks below the tip. On regtest it is one block below the

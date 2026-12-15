@@ -842,7 +842,7 @@ impl WalletRead for WebWallet {
             return Ok(None);
         }
         let target = TargetHeight::from(tip.saturating_add(1));
-        // The rc.2 contract and the SQLite wallet put the anchor at or below
+        // The rc.3 contract and the SQLite wallet put the anchor at or below
         // `target_height - 1 - min_confirmations`.
         let maximum = target
             .saturating_sub(1)

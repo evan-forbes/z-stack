@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Use the NU8 consensus branch for payments that target mainnet block 3,685,000, testnet block 4,726,000 or later. Both engines build on Zakura Common 7.0.0 and wallet-libraries 0.2.0-rc.2, and parse v7 transactions, including v7 coinbases. Building requires Rust 1.97.
+- Use the NU8 consensus branch for payments that target mainnet block 3,685,000, testnet block 4,726,000 or later. Both engines build on Zakura Common 7.0.0 and wallet-libraries 0.2.0-rc.3, and parse v7 transactions, including v7 coinbases. Building requires Rust 1.97.
 - Back up native wallets before opening them with this release. The SQLite migration can prevent a downgrade.
 - From NU8, a payment with Sapling outputs can spend only Sapling funds. Pay a unified address with an Orchard receiver instead. See `docs/UPSTREAM.md`.
 - The browser wallet now places the spend anchor at `target - 1 - confirmations`, as the native wallet does. A received note becomes spendable one block later than before.
