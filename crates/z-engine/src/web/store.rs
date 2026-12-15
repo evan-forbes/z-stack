@@ -3350,9 +3350,9 @@ impl WebWallet {
                         .is_some());
             // Shielding needs a target/confirmation height but no shielded
             // input root. Keep unused nonempty pools deferred in that case.
-            let known = used != 0
-                || height == self.scanned_height
-                || self.tree_sizes.iter().any(|m| m.height == height);
+            // The anchor trails the tip, so only a recorded tree size marks
+            // a scanned height.
+            let known = used != 0 || self.tree_sizes.iter().any(|m| m.height == height);
             (available && known).then_some(h)
         })
     }
