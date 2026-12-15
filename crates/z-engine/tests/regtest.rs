@@ -165,7 +165,9 @@ async fn create_sync_shield_send() -> anyhow::Result<()> {
     println!("faucet t-addr {taddr}");
 
     // Coinbase maturity is 100 blocks. Do not mine extra to the faucet right
-    // before shielding — new coinbases would be immature.
+    // before shielding — new coinbases would be immature. The fixture
+    // activates NU6.3 before the first coinbase matures, so the shield and
+    // send below create Ironwood notes.
     if height < 110 {
         generate(110 - height)?;
         height = 110;
@@ -178,14 +180,14 @@ async fn create_sync_shield_send() -> anyhow::Result<()> {
     println!("faucet synced {scanned}");
     let bal = faucet.balance()?;
     println!(
-        "faucet transparent={} orchard={}",
-        bal.transparent_available, bal.orchard_available
+        "faucet transparent={} ironwood={}",
+        bal.transparent_available, bal.ironwood_available
     );
     let mut funded_tip = tip;
     // A reused chain can already have its faucet coins shielded. Reuse those
     // funds, as the SDK fixture does, instead of requiring another 100,000 zat
     // of transparent funding. Fresh chains still require a successful shield.
-    if bal.orchard_available < 60_000 {
+    if bal.ironwood_available < 60_000 {
         anyhow::ensure!(
             bal.transparent_available >= 100_000,
             "faucet needs shielding funds"
@@ -194,19 +196,19 @@ async fn create_sync_shield_send() -> anyhow::Result<()> {
         anyhow::ensure!(!txids.is_empty(), "shield produced no transaction");
         println!("shield txids {txids:?}");
         anyhow::ensure!(
-            faucet.balance()?.orchard_pending > 0,
-            "shield should show pending orchard until mined"
+            faucet.balance()?.ironwood_pending > 0,
+            "shield should show pending Ironwood until mined"
         );
         generate(20)?;
         funded_tip = tip + 20;
         wait_zaino_height(funded_tip).await?;
         faucet.sync().await?;
         anyhow::ensure!(
-            faucet.balance()?.orchard_available >= 60_000,
+            faucet.balance()?.ironwood_available >= 60_000,
             "shield did not fund the send"
         );
     } else {
-        println!("reusing confirmed faucet Orchard funds");
+        println!("reusing confirmed faucet Ironwood funds");
     }
     // Proving and recipient confirmation are mandatory on every run, including
     // reused chains. A failed proof is never treated as an optional fixture step.
@@ -244,9 +246,9 @@ async fn create_sync_shield_send() -> anyhow::Result<()> {
     wait_zaino_height(funded_tip + 15).await?;
     NativeWallet::open(&recipient_path)?.sync().await?;
     let recv_bal = NativeWallet::open(&recipient_path)?.balance()?;
-    println!("recipient orchard={}", recv_bal.orchard_available);
+    println!("recipient ironwood={}", recv_bal.ironwood_available);
     anyhow::ensure!(
-        recv_bal.orchard_available == 50_000,
+        recv_bal.ironwood_available == 50_000,
         "recipient did not receive exactly the sent amount"
     );
 
@@ -359,11 +361,11 @@ fn mined_transaction(wallet: &NativeWallet, txid: &str) -> anyhow::Result<MinedT
     .with_context(|| format!("missing mined transaction {txid}"))
 }
 
-/// Exercise the desktop's native sync path with actual Orchard commitments,
+/// Exercise the desktop's native sync path with actual Ironwood commitments,
 /// an 8000-height sparse persist, a late receive, a birthday wipe, and a spend.
 /// Run alone or with --test-threads=1: regtest tests share the faucet and chain.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "uses >9000 blocks of history and proves Orchard transactions; needs local regtest"]
+#[ignore = "uses >9000 blocks of history and proves Ironwood transactions; needs local regtest"]
 async fn frontier_skip_restore_wipe_spend() -> anyhow::Result<()> {
     anyhow::ensure!(
         enabled(),
@@ -373,8 +375,9 @@ async fn frontier_skip_restore_wipe_spend() -> anyhow::Result<()> {
         .context("regtest Zebra RPC at 127.0.0.1:29232; start pnpm regtest:up first")?;
     require_regtest_chain(&info)?;
     let mut height = u32::try_from(info["blocks"].as_u64().context("missing Zebra height")?)?;
-    // This fixture stays below regtest's Ironwood activation and the ordinary
-    // restore depth guard, including on a chain left up by an earlier run.
+    // This fixture stays below the ordinary restore depth guard, including on
+    // a chain left up by an earlier run. Its notes are Ironwood: the fixture
+    // activates NU6.3 before the first coinbase matures.
     anyhow::ensure!(height < 100_000, "use a regtest chain below height 100000");
     mine_through(&mut height, 110).await?;
     // Reuse an existing note-free history on reruns: this fresh recipient has
@@ -431,30 +434,30 @@ async fn frontier_skip_restore_wipe_spend() -> anyhow::Result<()> {
     )
     .await?;
 
-    // Advance the Orchard tree AFTER the recipient's birthday, with a note it
+    // Advance the Ironwood tree AFTER the recipient's birthday, with a note it
     // cannot decrypt. Thousands of coinbase-only blocks alone would leave the
     // frontier sizes unchanged and never exercise frontier_covers == false.
     // Keep this after both restore birthdays used below, so the prefix and
     // suffix cases both skip commitments before they encounter their note.
     mine_through(&mut height, birthday + 512).await?;
     sync_through(&faucet, height, "faucet before unrelated commitments").await?;
-    let unrelated = if faucet.balance()?.orchard_available >= 100_000 {
+    let unrelated = if faucet.balance()?.ironwood_available >= 100_000 {
         faucet.send(&auth(), &faucet_ua, 50_000, None).await?
     } else {
         faucet.shield(&auth(), 100_000).await?
     };
-    anyhow::ensure!(!unrelated.is_empty(), "no unrelated Orchard transaction");
+    anyhow::ensure!(!unrelated.is_empty(), "no unrelated Ironwood transaction");
     let target = height + 20;
     mine_through(&mut height, target).await?;
-    sync_through(&faucet, height, "faucet Orchard funding").await?;
+    sync_through(&faucet, height, "faucet Ironwood funding").await?;
     let unrelated_entry = mined_transaction(&faucet, &unrelated[0])?;
     anyhow::ensure!(
         unrelated_entry.height > birthday,
         "unrelated commitments must be mined after birthday"
     );
     anyhow::ensure!(
-        faucet.balance()?.orchard_available >= 160_000,
-        "faucet needs Orchard funds"
+        faucet.balance()?.ironwood_available >= 160_000,
+        "faucet needs Ironwood funds"
     );
 
     // Put the first receive beyond a complete sparse persist, a further RPC
@@ -540,7 +543,7 @@ async fn frontier_skip_restore_wipe_spend() -> anyhow::Result<()> {
     );
     sync_through(&restored, height, "cold restore after long gap").await?;
     anyhow::ensure!(
-        restored.balance()?.orchard_available == 150_000,
+        restored.balance()?.ironwood_available == 150_000,
         "restore did not recover the note"
     );
     let received = mined_transaction(&restored, &funding[0])?;
@@ -568,7 +571,7 @@ async fn frontier_skip_restore_wipe_spend() -> anyhow::Result<()> {
         "empty rewind falsely reported success"
     );
     sync_through(&restored, height, "birthday wipe rescan").await?;
-    let before_send = restored.balance()?.orchard_available;
+    let before_send = restored.balance()?.ironwood_available;
     anyhow::ensure!(
         before_send == 150_000,
         "wipe rescan changed recovered balance"
@@ -576,7 +579,7 @@ async fn frontier_skip_restore_wipe_spend() -> anyhow::Result<()> {
     let sent = restored
         .send(&auth(), &faucet_ua, 20_000, None)
         .await
-        .context("prove and broadcast restored Orchard note")?;
+        .context("prove and broadcast restored Ironwood note")?;
     anyhow::ensure!(sent.len() == 1, "expected one restored-note spend");
     let target = height + 10;
     mine_through(&mut height, target).await?;
@@ -590,10 +593,10 @@ async fn frontier_skip_restore_wipe_spend() -> anyhow::Result<()> {
         "faucet did not receive the restored-note spend"
     );
     anyhow::ensure!(
-        restored.balance()?.orchard_available < before_send,
+        restored.balance()?.ironwood_available < before_send,
         "note remained unspent"
     );
-    let after_send = restored.balance()?.orchard_available;
+    let after_send = restored.balance()?.ironwood_available;
     // Shift the birthday by the streamed prefix width. The same first receipt
     // now lies at offset 100 rather than 356 of its 1000-block chunk. This cold
     // restore also sees the receipt and its spend in one batch, without the
@@ -616,7 +619,7 @@ async fn frontier_skip_restore_wipe_spend() -> anyhow::Result<()> {
     )
     .await?;
     anyhow::ensure!(
-        prefix_restored.balance()?.orchard_available == after_send,
+        prefix_restored.balance()?.ironwood_available == after_send,
         "same-batch restore recovered a spent note or lost change"
     );
     anyhow::ensure!(
@@ -680,7 +683,7 @@ async fn frontier_replay_restore_wipe_spend() -> anyhow::Result<()> {
     )
     .await?;
     sync_through(&wallet, height, "replay cold restore").await?;
-    let balance = wallet.balance()?.orchard_available;
+    let balance = wallet.balance()?.ironwood_available;
     anyhow::ensure!(balance >= 20_000, "replay fixture exhausted");
     let funding = fixture["funding"]
         .as_str()
@@ -693,7 +696,7 @@ async fn frontier_replay_restore_wipe_spend() -> anyhow::Result<()> {
     wallet.reset_scan().await?;
     sync_through(&wallet, height, "replay birthday wipe").await?;
     anyhow::ensure!(
-        wallet.balance()?.orchard_available == balance,
+        wallet.balance()?.ironwood_available == balance,
         "replay wipe changed balance"
     );
     let faucet =
@@ -723,20 +726,19 @@ async fn frontier_replay_restore_wipe_spend() -> anyhow::Result<()> {
     .await?;
     sync_through(&check, height, "replay independent spent balance").await?;
     anyhow::ensure!(
-        check.balance()?.orchard_available == wallet.balance()?.orchard_available,
+        check.balance()?.ironwood_available == wallet.balance()?.ironwood_available,
         "fresh replay did not recover the spent balance"
     );
     println!("frontier replay: restore, wipe, prove, confirmed spend and fresh balance passed");
     Ok(())
 }
 
-/// Ironwood on a chain that activates NU6.3 early, with an Orchard note
-/// received before it: shield into Ironwood, pay a fresh address (it lands in
-/// Ironwood), spend Ironwood, and spend the Orchard note across the
-/// turnstile. `pnpm regtest:native:up` starts such a validator (NU6.3 at 150);
-/// export the same `Z_STACK_REGTEST_NU6_3` for this test.
+/// Ironwood on a chain that activates NU6.3 early: shield into Ironwood, pay a
+/// fresh address (it lands in Ironwood) and spend Ironwood. The compose and
+/// native fixtures activate NU6.3 at 100; a validator started with another
+/// height needs the same `Z_STACK_REGTEST_NU6_3` for this test.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-#[ignore = "needs regtest with early NU6.3 (pnpm regtest:native:up)"]
+#[ignore = "needs regtest with early NU6.3 (pnpm regtest:up or regtest:native:up)"]
 async fn ironwood_turnstile_shield_send() -> anyhow::Result<()> {
     exercise_ironwood_roundtrip().await
 }
@@ -796,34 +798,18 @@ async fn exercise_ironwood_roundtrip() -> anyhow::Result<()> {
     .await?;
     sync_through(&faucet, height, "faucet").await?;
 
-    // Before NU6.3: a wallet whose only note is Orchard.
-    let (_holder_dir, holder, holder_ua) = fresh(height).await?;
-    let orchard_note = height + 3 < nu63;
-    if orchard_note {
-        if faucet.balance()?.orchard_available < 200_000 {
-            faucet.shield(&auth(), 100_000).await?;
-            let target = height + 1;
-            mine_through(&mut height, target).await?;
-            sync_through(&faucet, height, "Orchard shield").await?;
-        }
-        faucet.send(&auth(), &holder_ua, 100_000, None).await?;
-        let target = height + 1;
-        mine_through(&mut height, target).await?;
-        sync_through(&holder, height, "Orchard receipt").await?;
-        anyhow::ensure!(
-            holder.balance()?.orchard_available == 100_000,
-            "pre-NU6.3 payment should be an Orchard note"
-        );
-    } else {
-        println!("chain is already past NU6.3; skipping the Orchard receipt");
-    }
+    // This test creates no Orchard note before NU6.3, so it cannot spend one
+    // across the turnstile. Common 7 refuses to prove Orchard before NU6.3:
+    // the builder has no Orchard proving key for those circuit versions.
     mine_through(&mut height, nu63 + 1).await?;
     sync_through(&faucet, height, "faucet after NU6.3").await?;
 
+    // Under the MIN policy the spend anchor is one block below the tip, so a
+    // note becomes spendable one block after the block that mines it.
     let before = faucet.balance()?;
     if before.transparent_available >= 100_000 {
         faucet.shield(&auth(), 100_000).await?;
-        let target = height + 1;
+        let target = height + 2;
         mine_through(&mut height, target).await?;
         sync_through(&faucet, height, "Ironwood shield").await?;
         anyhow::ensure!(
@@ -835,7 +821,7 @@ async fn exercise_ironwood_roundtrip() -> anyhow::Result<()> {
     let (_a_dir, a, a_ua) = fresh(height).await?;
     let (_b_dir, b, b_ua) = fresh(height).await?;
     faucet.send(&auth(), &a_ua, 300_000, None).await?;
-    let target = height + 1;
+    let target = height + 2;
     mine_through(&mut height, target).await?;
     sync_through(&a, height, "payment after NU6.3").await?;
     let got = a.balance()?;
@@ -845,7 +831,7 @@ async fn exercise_ironwood_roundtrip() -> anyhow::Result<()> {
     );
 
     a.send(&auth(), &b_ua, 100_000, None).await?;
-    let target = height + 1;
+    let target = height + 2;
     mine_through(&mut height, target).await?;
     sync_through(&b, height, "Ironwood spend").await?;
     anyhow::ensure!(
@@ -853,27 +839,6 @@ async fn exercise_ironwood_roundtrip() -> anyhow::Result<()> {
         "Ironwood-to-Ironwood payment"
     );
 
-    if orchard_note {
-        // A wallet left at a pre-NU6.3 tip builds with the NU6.2 branch id,
-        // which the validator rejects; sync first, as the apps do.
-        sync_through(&holder, height, "holder after NU6.3").await?;
-        holder.send(&auth(), &b_ua, 40_000, None).await?;
-        let target = height + 1;
-        mine_through(&mut height, target).await?;
-        sync_through(&b, height, "turnstile receipt").await?;
-        sync_through(&holder, height, "turnstile spend").await?;
-        anyhow::ensure!(
-            b.balance()?.ironwood_available == 140_000,
-            "an Orchard spend after NU6.3 should pay into Ironwood"
-        );
-        anyhow::ensure!(
-            holder.balance()?.orchard_available < 100_000,
-            "the Orchard note was not spent"
-        );
-    }
-    println!(
-        "ironwood: shield, payment and Ironwood spend passed; Orchard turnstile spend {}",
-        if orchard_note { "passed" } else { "skipped" }
-    );
+    println!("ironwood: shield, payment and Ironwood spend passed");
     Ok(())
 }

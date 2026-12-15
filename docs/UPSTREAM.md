@@ -42,9 +42,13 @@ with branch ID `0x42e13092`. This update does not add Bonsai payment creation.
 The browser compares the server branch at the tip with the engine schedule.
 It checks the next block separately before it proves or submits a payment.
 
-Common 7 can read older transactions but only proves Orchard spends from
-NU6.3 onward. For funded regtest sends, activate NU6.3 on the validator and
-set the same height in the wallet. The local fixtures do not schedule NU8.
+Common 7 can read older transactions but builds Orchard bundles only from
+NU6.3 onward. Earlier circuit versions have no proving key, so an earlier
+shield or send fails. The compose and native regtest fixtures activate NU6.3
+at 100, before the first faucet coinbase matures at 101. Every fixture shield
+and send therefore targets NU6.3 or later. A validator with another NU6.3
+height needs the same height in every client. The local fixtures do not
+schedule NU8.
 
 The native SQLite backend applies wallet-libraries migrations on open.
 Back up the database before upgrading. Earlier clients may refuse to open it.

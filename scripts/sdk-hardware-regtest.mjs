@@ -19,7 +19,7 @@ import { assertLocalRegtestChain } from "./sdk-harness.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const LIGHT = process.env.Z_STACK_GRPC_WEB ?? "http://127.0.0.1:28138";
-const NU63 = Number(process.env.Z_STACK_REGTEST_NU6_3 || 150);
+const NU63 = Number(process.env.Z_STACK_REGTEST_NU6_3 || 100);
 // Public BIP-39 test vector; regtest funds only.
 const HW_PHRASE = `${"abandon ".repeat(23)}art`;
 
@@ -69,13 +69,15 @@ if (spendable(w) < 20_000_000) {
   console.log("funding the hardware account from the regtest faucet…");
   await client.restore(sdk.REGTEST_FAUCET_MNEMONIC, "regtest", 1);
   let f = await client.sync();
+  // A note becomes spendable one block after the block that mines it: the
+  // spend anchor sits one block below the tip.
   if (spendable(f) < 30_000_000) {
     await client.shield(100_000);
-    await mine(1);
+    await mine(2);
     f = await client.getWallet();
   }
   await client.send(hwAccount.unifiedAddress, "0.5", "fund hardware");
-  await mine(1);
+  await mine(2);
   w = await client.restoreHardware(account, "regtest", 1);
   w = await client.sync();
 }

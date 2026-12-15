@@ -78,8 +78,8 @@ regtest wallet with birthday 1. Pass a `RegtestScanSchedule` with the authentica
 chain profile's `nu6_3_height` and `nu7_height` (or `None` when unscheduled). These
 must match the engine's configured regtest activation heights. Configure them
 before opening wallets; do not change the process-wide schedule during scanning.
-The native fixture uses NU6.3 at 150 and no NU7; the compose chain has different
-defaults. This framing differs from the browser engine's four-byte block framing.
+The compose and native fixtures use NU6.3 at 100 and no NU7 by default.
+This framing differs from the browser engine's four-byte block framing.
 
 The caller must authenticate the complete publication, digests, network,
 freshness and anti-rollback state before calling. The engine checks framing,

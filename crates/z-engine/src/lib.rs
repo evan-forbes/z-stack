@@ -153,16 +153,19 @@ impl Parameters for Network {
     }
 }
 
-/// Default regtest NU6.3 (Ironwood) height: held off on the compose Zebra chain.
-pub const REGTEST_NU6_3_DEFAULT: u32 = 1_000_000;
+/// Default regtest NU6.3 (Ironwood) height, shared by the compose and native
+/// fixtures. Common 7 proves Orchard only from NU6.3 onward. The first faucet
+/// coinbase matures at height 101, so every fixture shield and send targets
+/// NU6.3 or later.
+pub const REGTEST_NU6_3_DEFAULT: u32 = 100;
 
 /// 0 until first read or set.
 static REGTEST_NU6_3: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 /// Regtest NU6.3 (Ironwood) activation height. [`REGTEST_NU6_3_DEFAULT`] unless
 /// `Z_STACK_REGTEST_NU6_3` (native) or [`set_regtest_nu6_3_height`] (WASM) says
-/// otherwise; a regtest validator that activates Ironwood early (`"NU6.3" = 150`
-/// in its config) needs the same height here.
+/// otherwise; a validator with another `"NU6.3"` height in its config needs the
+/// same height here.
 pub fn regtest_nu6_3_height() -> u32 {
     use std::sync::atomic::Ordering::Relaxed;
     match REGTEST_NU6_3.load(Relaxed) {
@@ -861,12 +864,14 @@ mod tests {
         // parallel wallet tests and exercise the actual native env path.
         for (case, nu63, nu7) in [
             ("missing", None, None),
-            ("nu7-only", None, Some("250")),
+            // NU7 at the default NU6.3 height.
+            ("nu7-only", None, Some("100")),
             ("equal", Some("150"), Some("150")),
             ("earlier", Some("150"), Some("149")),
             ("malformed", Some("150"), Some("4294967296")),
             ("valid-env", Some("150"), Some("250")),
-            ("valid-default", None, Some("1000001")),
+            // NU7 one block after the default NU6.3 height.
+            ("valid-default", None, Some("101")),
             ("setters", None, None),
         ] {
             let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());

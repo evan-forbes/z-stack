@@ -8,7 +8,7 @@ import { ROOT, assertLocalRegtestChain, ensureZWalletBuilt, observeServe, stop, 
 
 test("mining fixture identity requires a loopback validator and the full regtest activation schedule", () => {
   const upgrades = Object.fromEntries(Object.entries({ Overwinter: 1, Sapling: 1, Blossom: 1, Heartwood: 1, Canopy: 1,
-    NU5: 2, NU6: 2, "NU6.1": 2, "NU6.2": 2, "NU6.3": 1_000_000 }).map(([name, activationheight]) => [name, { name, activationheight }]));
+    NU5: 2, NU6: 2, "NU6.1": 2, "NU6.2": 2, "NU6.3": 100 }).map(([name, activationheight]) => [name, { name, activationheight }]));
   const fixture = { chain: "test", upgrades };
   assert.doesNotThrow(() => assertLocalRegtestChain(fixture, "http://127.0.0.1:29232"));
   assert.doesNotThrow(() => assertLocalRegtestChain({ ...fixture, chain: "regtest" }, "http://[::1]:29232"));
@@ -26,17 +26,17 @@ test("mining rejects an omitted future NU7 schedule and requires valid matching 
     delete process.env.Z_STACK_REGTEST_NU6_3;
     delete process.env.Z_STACK_REGTEST_NU7;
     const upgrades = Object.fromEntries(Object.entries({ Overwinter: 1, Sapling: 1, Blossom: 1,
-      Heartwood: 1, Canopy: 1, NU5: 2, NU6: 2, "NU6.1": 2, "NU6.2": 2, "NU6.3": 1_000_000,
-      NU7: 1_000_001 }).map(([name, activationheight]) => [name, { name, activationheight }]));
+      Heartwood: 1, Canopy: 1, NU5: 2, NU6: 2, "NU6.1": 2, "NU6.2": 2, "NU6.3": 100,
+      NU7: 101 }).map(([name, activationheight]) => [name, { name, activationheight }]));
     const fixture = { chain: "regtest", blocks: 1, upgrades };
     const rpc = "http://127.0.0.1:29232";
     assert.throws(() => assertLocalRegtestChain(fixture, rpc), /scheduled NU7/);
-    assert.throws(() => assertLocalRegtestChain({ ...fixture, blocks: 1_000_001 }, rpc), /scheduled NU7/);
-    process.env.Z_STACK_REGTEST_NU7 = "1000001";
+    assert.throws(() => assertLocalRegtestChain({ ...fixture, blocks: 101 }, rpc), /scheduled NU7/);
+    process.env.Z_STACK_REGTEST_NU7 = "101";
     assert.doesNotThrow(() => assertLocalRegtestChain(fixture, rpc));
-    process.env.Z_STACK_REGTEST_NU7 = "1000002";
+    process.env.Z_STACK_REGTEST_NU7 = "102";
     assert.throws(() => assertLocalRegtestChain(fixture, rpc), /activation schedule/);
-    for (const invalid of ["0", "250", "1000000", "1000000.5", "4294967296", "not-a-height"]) {
+    for (const invalid of ["0", "50", "100", "100.5", "4294967296", "not-a-height"]) {
       process.env.Z_STACK_REGTEST_NU7 = invalid;
       assert.throws(() => assertLocalRegtestChain(fixture, rpc), /uint32 after NU6.3/);
     }

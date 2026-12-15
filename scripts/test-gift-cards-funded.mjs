@@ -59,7 +59,7 @@ assert.equal(
   "029f11d80ef9765602235e1bc9727e3eb6ba20839319f761fee920d63401e327",
   "Fixture genesis must match regtest",
 );
-const nu63 = Number(process.env.Z_STACK_REGTEST_NU6_3 || 1_000_000);
+const nu63 = Number(process.env.Z_STACK_REGTEST_NU6_3 || 100);
 const nu7 =
   process.env.Z_STACK_REGTEST_NU7 === undefined
     ? undefined

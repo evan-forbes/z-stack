@@ -50,7 +50,7 @@ export async function verifyFundedBrowser(app, browsers) {
     proxy = createGrpcWebProxy({ upstream, origins: [origin], allowTransparent: true, timeoutMs: 180_000 });
     await new Promise(resolve => proxy.listen(0, "127.0.0.1", resolve));
     const chainUrl = `http://127.0.0.1:${proxy.address().port}`;
-    const height = Number(process.env.Z_STACK_REGTEST_NU6_3 || 1_000_000);
+    const height = Number(process.env.Z_STACK_REGTEST_NU6_3 || 100);
     writeFileSync(join(app, "src", "funded-check.ts"), `
       import { createWallet, grpcWebTransport } from '@z-stack/sdk';
       const REGTEST_FAUCET_MNEMONIC = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';

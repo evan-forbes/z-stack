@@ -1,4 +1,6 @@
-# Zebra regtest. NU schedule matches z-engine `Network::Regtest` (NU6.3 at 1_000_000).
+# Zebra regtest. NU schedule matches z-engine `Network::Regtest` (NU6.3 at 100).
+# Common 7 proves Orchard only from NU6.3 onward. The first faucet coinbase
+# matures at height 101, so every wallet shield and send targets NU6.3 or later.
 # Faucet miner = REGTEST_FAUCET_TRANSPARENT from crates/z-engine/src/keys.rs
 
 [network]
@@ -15,7 +17,7 @@ NU5 = 2
 NU6 = 2
 "NU6.1" = 2
 "NU6.2" = 2
-"NU6.3" = 1000000
+"NU6.3" = 100
 
 [rpc]
 listen_addr = "0.0.0.0:18232"

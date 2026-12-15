@@ -211,8 +211,8 @@ test("initialize accepts explicit effective defaults and rejects real configurat
   await assert.rejects(initialize({ ...options, regtestNu63Height:150, regtestNu7Height:149 }), /after NU6.3/);
   await assert.rejects(initialize({ ...options, regtestNu7Height:NaN }), /Invalid regtestNu7Height/);
   await initialize(options);
-  await assert.rejects(initialize({ ...options, regtestNu7Height:1_000_001 }), /different regtestNu7Height/);
-  await initialize({ ...options, preferMulticore: true, threads: defaultThreadCount(), regtestNu63Height: 1_000_000 });
+  await assert.rejects(initialize({ ...options, regtestNu7Height:101 }), /different regtestNu7Height/);
+  await initialize({ ...options, preferMulticore: true, threads: defaultThreadCount(), regtestNu63Height: 100 });
   await assert.rejects(initialize({ ...options, preferMulticore: false }), /different preferMulticore/);
   await assert.rejects(initialize({ ...options, threads: defaultThreadCount() + 1 }), /different threads/);
 });

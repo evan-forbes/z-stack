@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Start Zebra + Zaino regtest, wait until RPC is up, mine initial activation blocks (height 2; NU6.3 defaults to 1,000,000).
+ * Start Zebra + Zaino regtest, wait until RPC is up, mine initial activation blocks (height 2; NU6.3 activates at 100).
  */
 import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";

@@ -48,7 +48,9 @@ to Zaino instead. A local JSON wallet bridge uses `127.0.0.1:8787`.
 
 The [compose fixture](../infra/compose/README.md) uses Zebra 6.3.0 and
 Zaino 0.10.0, with validator RPC at `127.0.0.1:29232` and light-server gRPC at
-`127.0.0.1:28137`. It mines NU6.2 at height 2 and activates NU6.3 at 1,000,000:
+`127.0.0.1:28137`. It mines NU6.2 at height 2 and activates NU6.3 at 100.
+Common 7 proves Orchard only from NU6.3 onward, and the first faucet coinbase
+matures at height 101, so every wallet shield and send creates Ironwood notes:
 
 ```sh
 pnpm regtest:up
@@ -56,10 +58,10 @@ pnpm test:regtest
 pnpm regtest:down
 ```
 
-To test Ironwood without Docker, set `ZAKURAD` and `ZAINOD` to local binaries
+To run regtest without Docker, set `ZAKURAD` and `ZAINOD` to local binaries
 and use `pnpm regtest:native:up`. Without explicit paths, the launcher looks for
 versioned binaries under `~/.local/share/z-stack/mainnet/bin`.
-NU6.3 defaults to height 150. Match each
+NU6.3 defaults to height 100, as on the compose fixture. Match each
 client's `Z_STACK_REGTEST_NU6_3` to the actual fixture. Chain data and logs use
 `Z_STACK_REGTEST_DIR`, defaulting to `~/.local/share/z-stack/regtest`.
 `--fresh` deletes that fixture chain; use it only for disposable test data.

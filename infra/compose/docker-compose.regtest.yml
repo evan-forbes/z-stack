@@ -29,7 +29,7 @@ services:
       ZEBRA_MINING__MINER_ADDRESS: tmV1zYhR2xisn6VWdCNKHpeD4S7L1U1nPH6
       ZEBRA_STATE__CACHE_DIR: /home/zebra/.cache/zebra
     volumes:
-      - zebra-regtest:/home/zebra/.cache/zebra
+      - zebra-regtest-nu63-100:/home/zebra/.cache/zebra
       - ./regtest/zebra.toml:/home/zebra/.config/zebrad.toml:ro
     ports:
       - "127.0.0.1:${Z_STACK_REGTEST_RPC_PORT:-29232}:18232"
@@ -59,7 +59,7 @@ services:
       ZAINO_VALIDATOR_SETTINGS__VALIDATOR_JSONRPC_LISTEN_ADDRESS: zebra:18232
       ZAINO_GRPC_SETTINGS__LISTEN_ADDRESS: 0.0.0.0:8137
     volumes:
-      - zaino-regtest:/app/data
+      - zaino-regtest-nu63-100:/app/data
       - ./regtest/zaino.toml:/etc/zaino/zindexer.toml:ro
     command: ["start", "--config", "/etc/zaino/zindexer.toml"]
     ports:
@@ -71,6 +71,9 @@ services:
       retries: 20
       start_period: 30s
 
+# The volume names carry the NU6.3 height from regtest/zebra.toml. A schedule
+# change then starts a fresh chain instead of reusing blocks mined under the
+# old schedule. Remove unused volumes with `docker volume rm`.
 volumes:
-  zebra-regtest:
-  zaino-regtest:
+  zebra-regtest-nu63-100:
+  zaino-regtest-nu63-100:

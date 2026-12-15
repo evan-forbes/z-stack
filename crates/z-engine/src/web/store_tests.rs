@@ -1992,8 +1992,7 @@ fn inputs_of_an_expired_unmined_send_become_spendable_again() {
         .is_ok());
 }
 
-/// Regtest activates NU6.3 at 1,000,000, where payments to Orchard receivers
-/// become Ironwood outputs. An Orchard-funded wallet must still send, and the
+/// At regtest NU6.3, payments to Orchard receivers become Ironwood outputs. An Orchard-funded wallet must still send, and the
 /// recipient must be able to spend the Ironwood note it receives.
 #[cfg(feature = "transparent-inputs")]
 #[test]

@@ -17,17 +17,22 @@ pnpm regtest:down
 | Zebra JSON-RPC | http://127.0.0.1:29232 (no cookie auth) |
 | Zaino gRPC | http://127.0.0.1:28137 (plaintext h2c) |
 
-Without Docker, or to test Ironwood: `pnpm regtest:native:up [--fresh]` runs
-local Zakura and Zaino binaries selected with `ZAKURAD` / `ZAINOD` on the same
-ports, with NU6.3 (Ironwood) at 150 (`Z_STACK_REGTEST_NU6_3`). Export the same variable for `z-wallet`,
+Both fixtures activate NU6.3 (Ironwood) at 100 (`Z_STACK_REGTEST_NU6_3`).
+Common 7 proves Orchard only from NU6.3 onward, and the first faucet coinbase
+matures at height 101, so every wallet shield and send creates Ironwood notes.
+The compose volume names carry that height; a schedule change starts a fresh chain.
+
+Without Docker: `pnpm regtest:native:up [--fresh]` runs local Zakura and Zaino
+binaries selected with `ZAKURAD` / `ZAINOD` on the same ports. If you start a
+fixture with another NU6.3 height, export the same variable for `z-wallet`,
 cargo tests and the SDK scripts. Chain and logs: `~/.local/share/z-stack/regtest`.
 `pnpm regtest:native:down` stops it.
 
 ```bash
 pnpm regtest:native:up --fresh
-Z_STACK_REGTEST=1 Z_STACK_REGTEST_NU6_3=150 cargo test -p z-engine --features native --test regtest \
-  create_sync_shield_send -- --ignored --exact   # Orchard, before height 150
-Z_STACK_REGTEST=1 Z_STACK_REGTEST_NU6_3=150 cargo test -p z-engine --features native --test regtest \
+Z_STACK_REGTEST=1 cargo test -p z-engine --features native --test regtest \
+  create_sync_shield_send -- --ignored --exact
+Z_STACK_REGTEST=1 cargo test -p z-engine --features native --test regtest \
   ironwood_turnstile_shield_send -- --ignored --exact
 ```
 

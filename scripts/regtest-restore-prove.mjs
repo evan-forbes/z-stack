@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /**
- * Regtest: fund an orchard note, restore from seed, require spend-ready, prove a send.
+ * Regtest: fund an Ironwood note, restore from seed, require spend-ready, prove a send.
+ * The fixture activates NU6.3 before the first coinbase matures, so shielded
+ * funds are Ironwood.
  *
  * Does not print the recipient mnemonic.
  *
@@ -112,7 +114,7 @@ try {
   await faucet.waitUntilCaughtUp({ timeoutMs: 120_000, intervalMs: 400 });
 
   let snap = await faucet.getWallet();
-  if (snap.balance.transparentAvailable >= 100_000 && snap.balance.orchardAvailable === 0) {
+  if (snap.balance.transparentAvailable >= 100_000 && snap.balance.ironwoodAvailable === 0) {
     const sh = await faucet.shield();
     req("shield", Array.isArray(sh.txids) && sh.txids.length > 0, JSON.stringify(sh.txids));
     await generate(20);
@@ -120,8 +122,8 @@ try {
     snap = await faucet.getWallet();
   }
   req(
-    "faucet orchard",
-    snap.balance.orchardAvailable >= 60_000,
+    "faucet ironwood",
+    snap.balance.ironwoodAvailable >= 60_000,
     JSON.stringify(snap.balance),
   );
 
@@ -140,7 +142,7 @@ try {
   console.log(
     JSON.stringify({
       phase: "funded",
-      orchard: funded.balance.orchardAvailable,
+      ironwood: funded.balance.ironwoodAvailable,
       spendReady: funded.spendReady,
       scanned: funded.scannedHeight,
     }),
@@ -166,15 +168,15 @@ try {
   const restoreMs = Date.now() - t0;
   req("restore found funds", afterRestore.balance.totalAvailable > 0, JSON.stringify(afterRestore.balance));
   req(
-    "restore orchard",
-    afterRestore.balance.orchardAvailable > 0,
+    "restore ironwood",
+    afterRestore.balance.ironwoodAvailable > 0,
     JSON.stringify(afterRestore.balance),
   );
   console.log(
     JSON.stringify({
       phase: "restored",
       ms: restoreMs,
-      orchard: afterRestore.balance.orchardAvailable,
+      ironwood: afterRestore.balance.ironwoodAvailable,
       spendReady: afterRestore.spendReady,
       scanned: afterRestore.scannedHeight,
       history: (await restored.history(10)).length,
@@ -193,11 +195,11 @@ try {
     JSON.stringify({
       phase: "proved",
       txids: proved.txids,
-      recipientOrchard: afterSend.balance.orchardAvailable,
-      faucetOrchard: faucetAfter.balance.orchardAvailable,
+      recipientIronwood: afterSend.balance.ironwoodAvailable,
+      faucetIronwood: faucetAfter.balance.ironwoodAvailable,
     }),
   );
-  req("recipient spent", afterSend.balance.orchardAvailable < afterRestore.balance.orchardAvailable);
+  req("recipient spent", afterSend.balance.ironwoodAvailable < afterRestore.balance.ironwoodAvailable);
   console.log("regtest restore+prove: all checks passed");
 } catch (e) {
   console.error(e);

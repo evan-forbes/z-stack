@@ -141,8 +141,8 @@ pnpm regtest:down
 
 Stop the fixture even if a test fails. Do not run competing funded tests against
 the same faucet. `test:funded-demos` works with either the compose or native
-fixture and reads its activation height from the chain. Those fixtures have
-different activation schedules;
+fixture and reads its activation height from the chain. Both fixtures activate
+NU6.3 at 100 by default;
 match each client's `Z_STACK_REGTEST_NU6_3` to the fixture. Override
 `Z_STACK_ZEBRA_RPC` and `Z_STACK_REGTEST_LWD` only for another deliberately isolated
 local fixture. See [node tooling](NODE.md).

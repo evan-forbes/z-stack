@@ -26,7 +26,7 @@ const vite = join(scratch, 'vite'), next = join(scratch, 'next');
 const faucetWords = 'abandon '.repeat(11) + 'about';
 const recipientWords = 'abandon '.repeat(23) + 'art';
 const info = await zebraRpc('getblockchaininfo'); assertLocalRegtestChain(info, ZEBRA_RPC);
-const nu63 = info.upgrades?.['37a5165b']?.activationheight || 1_000_000;
+const nu63 = info.upgrades?.['37a5165b']?.activationheight || 100;
 const nu7 = Object.values(info.upgrades ?? {}).find(u => u.name === 'NU7')?.activationheight;
 const run = (command, args, cwd) => {
   const result = spawnSync(command, args, { cwd, stdio: 'inherit', shell: process.platform === 'win32',

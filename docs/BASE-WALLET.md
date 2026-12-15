@@ -251,7 +251,7 @@ Fresh archive production builds run with `pnpm test:combined:package`. The funde
 
 ```sh
 npm install --prefix /path/to/fixture-tools --ignore-scripts --no-audit --no-fund @foundry-rs/anvil-linux-amd64@1.7.1 solc@0.8.30
-Z_STACK_BASE_FIXTURE_TOOLS=/path/to/fixture-tools Z_STACK_REGTEST_NU6_3=150 pnpm test:combined:browser
+Z_STACK_BASE_FIXTURE_TOOLS=/path/to/fixture-tools pnpm test:combined:browser
 # Use --browser=firefox or --browser=webkit with scripts/test-funded-demos.mjs.
 # --base-only checks the shared-wallet Base flow without proving new Zcash payments.
 ```

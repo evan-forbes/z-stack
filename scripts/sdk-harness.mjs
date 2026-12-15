@@ -16,7 +16,7 @@ export function assertLocalRegtestChain(info, rpcUrl) {
   // Keep in lockstep with infra/compose/regtest/zebra.toml and Network::Regtest.
   const expected = { Overwinter: 1, Sapling: 1, Blossom: 1, Heartwood: 1, Canopy: 1,
     NU5: 2, NU6: 2, "NU6.1": 2, "NU6.2": 2,
-    "NU6.3": Number(process.env.Z_STACK_REGTEST_NU6_3 || 1_000_000) };
+    "NU6.3": Number(process.env.Z_STACK_REGTEST_NU6_3 || 100) };
   if (process.env.Z_STACK_REGTEST_NU7 !== undefined) {
     const height = Number(process.env.Z_STACK_REGTEST_NU7);
     if (!Number.isInteger(height) || height <= expected["NU6.3"] || height > 0xffff_ffff) {

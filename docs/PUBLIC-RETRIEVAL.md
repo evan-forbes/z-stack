@@ -235,7 +235,7 @@ The regtest acceptance script `scripts/sdk-public-data-regtest.mjs` checks
 address-free detection, mature coinbase shielding, send/mining, fresh restore
 and memo recovery while rejecting every browser GetTransaction/GetAddress/
 GetTaddress call. Run after `pnpm regtest:native:up` and a WASM build with
-`Z_STACK_REGTEST_NU6_3=150 node --conditions=@z-stack/source --import tsx scripts/sdk-public-data-regtest.mjs`.
+`node --conditions=@z-stack/source --import tsx scripts/sdk-public-data-regtest.mjs`.
 
 ## What this does not hide
 

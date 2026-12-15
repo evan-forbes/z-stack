@@ -401,6 +401,9 @@ function requireWasm(): WasmBindings {
   return wasm;
 }
 
+/** The engine's regtest NU6.3 height (`z_engine::REGTEST_NU6_3_DEFAULT`). */
+const REGTEST_NU63_DEFAULT = 100;
+
 /**
  * Load z-wasm (idempotent). Required for {@link createWasmClient},
  * {@link generateMnemonic}, {@link deriveAccount}, {@link parseAddress}.
@@ -414,14 +417,14 @@ export async function initialize(opts: SdkInitOptions = {}): Promise<WasmRuntime
       throw new WalletError("invalid_birthday", `Invalid ${key}.`);
     }
   }
-  const nu63Height = requested.regtestNu63Height ?? ((wasm || wasmPromise) ? initOpts.regtestNu63Height : undefined) ?? 1_000_000;
+  const nu63Height = requested.regtestNu63Height ?? ((wasm || wasmPromise) ? initOpts.regtestNu63Height : undefined) ?? REGTEST_NU63_DEFAULT;
   if (requested.regtestNu7Height !== undefined && requested.regtestNu7Height <= nu63Height) {
     throw new WalletError("invalid_birthday", "Regtest NU7 must activate after NU6.3.");
   }
   const effective = (options: SdkInitOptions, key: keyof SdkInitOptions) =>
     key === "threads" ? resolveThreadCount(options) :
     key === "preferMulticore" ? options.preferMulticore !== false :
-    key === "regtestNu63Height" ? options.regtestNu63Height ?? 1_000_000 : options[key];
+    key === "regtestNu63Height" ? options.regtestNu63Height ?? REGTEST_NU63_DEFAULT : options[key];
   if (requested.wasmBasePath) requested.wasmBasePath = new URL(requested.wasmBasePath,
     typeof document !== "undefined" ? document.baseURI : "http://localhost/").href.replace(/\/+$/, "");
   if (wasm || wasmPromise) {

@@ -116,8 +116,8 @@ before the first scan.
 A native wallet's first remote scan is capped at 150,000 blocks unless explicitly
 allowed with `Z_STACK_ALLOW_DEEP_SYNC=1`. Existing native wallets can catch up
 across longer gaps. Browser deep-sync policy is a separate SDK option. Regtest
-defaults to NU6.3 at 1,000,000; the native fixture overrides it to 150, and every
-engine instance must use the fixture's actual activation schedule.
+defaults to NU6.3 at 100, as do the compose and native fixtures. Every engine
+instance must use the fixture's actual activation schedule.
 
 A finished native scan waits at most two seconds for roots still in flight.
 Regtest skips Ironwood subtree requests; an unsupported server response becomes

@@ -7,9 +7,12 @@
  *
  * Same ports as the compose stack (validator RPC :29232, Zaino gRPC :28137), so
  * the regtest tests and SDK scripts run unchanged. NU6.3 (Ironwood) activates
- * at Z_STACK_REGTEST_NU6_3 (default 150): blocks before it exercise Orchard,
- * blocks after it Ironwood. Export the same variable for z-wallet, cargo tests
- * and the SDK harness so the wallet uses the validator's schedule.
+ * at Z_STACK_REGTEST_NU6_3 (default 100, as on the compose stack). Common 7
+ * proves Orchard only from NU6.3 onward, and the first faucet coinbase matures
+ * at height 101, so every wallet shield and send targets NU6.3 or later. Export
+ * the same variable for z-wallet, cargo tests and the SDK harness so the wallet
+ * uses the validator's schedule. A chain started with another height keeps it;
+ * `up` refuses a mismatch until you export that height or pass `--fresh`.
  *
  * Set Z_STACK_NU7_ZAINO_IMAGE to use the optional Linux container in place of ZAINOD.
  * Binaries: ZAKURAD / ZAINOD, else the newest `zakurad-*` / `zainod-*` under
@@ -32,7 +35,7 @@ if (!Number.isInteger(lwdPort) || lwdPort < 1 || lwdPort > 65535) throw new Erro
 const fresh = process.argv.includes("--fresh");
 const dir = resolve(process.env.Z_STACK_REGTEST_DIR || join(homedir(), ".local", "share", "z-stack", "regtest"));
 const zainoImage = process.env.Z_STACK_NU7_ZAINO_IMAGE;
-const nu63 = Number(process.env.Z_STACK_REGTEST_NU6_3 || 150);
+const nu63 = Number(process.env.Z_STACK_REGTEST_NU6_3 || 100);
 const nu7 = process.env.Z_STACK_REGTEST_NU7 === undefined ? undefined : Number(process.env.Z_STACK_REGTEST_NU7);
 const binDir = join(homedir(), ".local", "share", "z-stack", "mainnet", "bin");
 const FAUCET_TADDR = "tmV1zYhR2xisn6VWdCNKHpeD4S7L1U1nPH6"; // keys::REGTEST_FAUCET_TRANSPARENT
