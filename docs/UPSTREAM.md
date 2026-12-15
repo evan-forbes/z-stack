@@ -42,6 +42,18 @@ with branch ID `0x42e13092`. This update does not add Bonsai payment creation.
 The browser compares the server branch at the tip with the engine schedule.
 It checks the next block separately before it proves or submits a payment.
 
+From NU8, a transaction with a Sapling output can spend only Sapling notes.
+Wallet-libraries rc.2 enforces this rule when it selects inputs. A payment to a
+Sapling-only address therefore fails unless Sapling notes cover the payment and
+its fee. The browser engine does not spend Sapling notes, so every browser
+payment to a Sapling-only address fails from NU8. The native engine can still
+make one from Sapling notes. Unified addresses with an Orchard receiver are
+unaffected. The error message contains
+`From NU8 activation, a transaction with Sapling outputs can spend only Sapling funds.`
+The SDK rejects with a `WalletError` whose code is `unknown`; the native engine
+returns a `wallet db` error. Ask the recipient for a unified address with an
+Orchard receiver.
+
 Common 7 can read older transactions but builds Orchard bundles only from
 NU6.3 onward. Earlier circuit versions have no proving key, so an earlier
 shield or send fails. The compose and native regtest fixtures activate NU6.3

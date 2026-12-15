@@ -26,6 +26,8 @@ security findings; the contact is documented there.
 The engine uses the Zakura Common 7.0.0 schedule for NU7 and NU8.
 NU8 activates on mainnet at **3,685,000** and on testnet at **4,726,000**.
 The wallet targets ordinary v6 payments at the next block.
+From NU8, a payment with a Sapling output can spend only Sapling notes, so the
+browser engine cannot pay a Sapling-only address.
 See [consensus and dependency details](UPSTREAM.md#nu8-consensus).
 A reachable server or empty-wallet sync does not establish funded compatibility.
 Use an isolated NU7-enabled regtest for reproducible acceptance; a public faucet
