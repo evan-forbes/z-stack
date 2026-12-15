@@ -930,8 +930,10 @@ fn deferred_trial_decrypt_matches_immediate_and_fail_closes() {
         assert_eq!(orchard_spendable(&deferred), vec![15_000, 30_000]);
         assert!(note_is_spendable(&deferred, tx2, 0));
         let done = deferred.balance();
-        assert_eq!(done.orchard_available, 45_000);
-        assert_eq!(done.total_available, 45_000);
+        // The 15,000 note is mined at the tip, above the MIN-policy anchor.
+        assert_eq!(done.orchard_available, 30_000);
+        assert_eq!(done.orchard_pending, 15_000);
+        assert_eq!(done.total_available, 30_000);
         assert!(!done.verification_pending);
         assert_eq!(
             deferred.wallet_summary("test")["balance"]["verificationPending"],

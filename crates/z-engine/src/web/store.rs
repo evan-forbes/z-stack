@@ -2868,7 +2868,10 @@ impl WebWallet {
         } else {
             u32::from(policy.untrusted())
         };
+        // A note above the spend anchor has no witness yet, so the SQLite
+        // wallet counts it as pending too.
         n.mined_height.saturating_add(need) <= u32::from(target)
+            && n.mined_height <= u32::from(policy.anchor_height(target))
     }
 
     pub(crate) fn utxo_ready(
@@ -6926,7 +6929,9 @@ mod tests {
     #[test]
     fn explicit_maturity_counts_only_current_unspent_notes_and_mature_change() {
         let mut w = wallet();
-        w.scanned_height = 100;
+        // The spend anchor sits at `tip - confirmations`, so a note becomes
+        // mature one block after its confirmation count alone allows.
+        w.scanned_height = 101;
         for (id, value, height, spent, change) in [
             ("old-spent", 60_000, 80, true, false),
             ("fresh-refill", 60_000, 98, false, false),
@@ -6954,9 +6959,14 @@ mod tests {
         w.scanned_height = 103;
         assert_eq!(
             w.balance_with_confirmations(6).unwrap().orchard_available,
+            1_000
+        );
+        w.scanned_height = 104;
+        assert_eq!(
+            w.balance_with_confirmations(6).unwrap().orchard_available,
             61_000
         );
-        w.scanned_height = 105;
+        w.scanned_height = 106;
         assert_eq!(
             w.balance_with_confirmations(6).unwrap().orchard_available,
             81_000

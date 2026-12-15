@@ -1131,9 +1131,10 @@ fn review_mainnet_three_confirmation_anchors_survive_note_free_catchup() {
             .get_target_and_anchor_heights(crate::confirmations_policy(Network::Mainnet).trusted())
             .unwrap()
             .unwrap();
+        // The anchor is at `target - 1 - trusted`: three blocks below the tip.
         assert_eq!(
             u32::from(anchor),
-            start + 198,
+            start + 197,
             "{pool} must use the retained confirmation window"
         );
         let check = |tree: &OrchardTree| {
@@ -1310,7 +1311,7 @@ fn review_max_send_uses_confirmed_notes_despite_a_large_recent_receipt() {
         .get_target_and_anchor_heights(policy.trusted())
         .unwrap()
         .unwrap();
-    assert_eq!(u32::from(anchor), w.scanned_height - 2);
+    assert_eq!(u32::from(anchor), w.scanned_height - 3);
     let note = &w.spend_notes[0];
     let path = w
         .orchard_tree
@@ -1457,7 +1458,7 @@ fn review_sparse_recent_anchor_survives_later_append_reload_and_rewind() {
                 )
                 .unwrap()
                 .unwrap();
-            assert_eq!(u32::from(anchor), start + 198);
+            assert_eq!(u32::from(anchor), start + 197);
             let pos = if pool == "sapling" {
                 current
                     .sapling_tree
@@ -1484,10 +1485,10 @@ fn review_sparse_recent_anchor_survives_later_append_reload_and_rewind() {
             };
             assert_eq!(pos, Some(Position::from(SHARD_SIZE + 9)));
         }
-        assert_pool_witness(&mut w, &mut restored, pool, SHARD_SIZE, start + 198);
-        restored.rewind_to_height(start + 198).unwrap();
+        assert_pool_witness(&mut w, &mut restored, pool, SHARD_SIZE, start + 197);
+        restored.rewind_to_height(start + 197).unwrap();
         assert_eq!(restored.live_pools, bit);
-        assert_pool_witness(&mut w, &mut restored, pool, SHARD_SIZE, start + 198);
+        assert_pool_witness(&mut w, &mut restored, pool, SHARD_SIZE, start + 197);
     }
 }
 
@@ -1505,7 +1506,7 @@ fn review_anchor_requires_a_real_common_checkpoint_and_can_recover_after_legacy_
         w.get_target_and_anchor_heights(three).unwrap().is_none(),
         "never fabricate a birthday anchor or use an obsolete checkpoint"
     );
-    for height in 201..=202 {
+    for height in 201..=203 {
         record_test_height(&mut w, height);
     }
     assert_eq!(
@@ -1513,12 +1514,12 @@ fn review_anchor_requires_a_real_common_checkpoint_and_can_recover_after_legacy_
         200.into()
     );
     w.prepare_received_pool("ironwood");
-    append_pool(&mut w, "ironwood", 203, 1, true);
-    record_test_height(&mut w, 203);
+    append_pool(&mut w, "ironwood", 204, 1, true);
+    record_test_height(&mut w, 204);
     w.finalize_scan_trees().unwrap();
     // Deliberately remove the Ironwood side: an Orchard checkpoint alone may
     // never advertise an anchor for a wallet whose other used pool lacks it.
-    for height in 103..=203 {
+    for height in 103..=204 {
         w.ironwood_tree
             .store_mut()
             .remove_checkpoint(&height.into())
@@ -1696,6 +1697,11 @@ fn first_receipt_after_note_free_finalize_can_spend() {
     );
     source.apply_mined_raw_tx(&unrelated, 1).unwrap();
     recipient.apply_mined_raw_tx(&unrelated, 1).unwrap();
+    // The MIN-policy anchor trails the tip by one block.
+    for w in [&mut source, &mut recipient] {
+        let next = w.next_height();
+        extend_empty(w, next);
+    }
     assert_eq!(recipient.balance().ironwood_available, 0);
     assert!(recipient.ironwood_leaves.len() >= 2);
     recipient.finalize_scan_trees().unwrap();
@@ -1765,9 +1771,13 @@ fn first_receipt_after_note_free_finalize_can_spend() {
     );
     assert_eq!(
         mined[0].mined_height,
-        Some(crate::regtest_nu6_3_height() + 3)
+        Some(crate::regtest_nu6_3_height() + 4)
     );
     assert!(recipient.abandon_unmined(&canonical).is_err());
+    for w in [&mut source, &mut recipient] {
+        let next = w.next_height();
+        extend_empty(w, next);
+    }
     assert_eq!(recipient.balance().ironwood_available, 50_000);
     recipient.finalize_scan_trees().unwrap();
     assert_eq!(recipient.live_pools, IRONWOOD_LIVE);
@@ -1809,7 +1819,7 @@ fn first_receipt_after_note_free_finalize_can_spend() {
         .iter()
         .any(|row| row.txid == tx.txid().to_string()
             && row.spent_zat >= 50_000
-            && row.mined_height == Some(crate::regtest_nu6_3_height() + 4)));
+            && row.mined_height == Some(crate::regtest_nu6_3_height() + 6)));
 
     // Reload must retain the same witness inputs, independently of live trees.
     let mut reloaded = WebWallet::from_snapshot(&saved).unwrap();
@@ -2032,11 +2042,11 @@ fn post_nu6_3_payments_use_ironwood_and_ironwood_notes_can_be_spent() {
     let shield = shielded_memo_transaction(&source, &source, "", 625_000_000, false);
     source.apply_mined_raw_tx(&shield, 1).unwrap();
     recipient.apply_mined_raw_tx(&shield, 1).unwrap();
-    assert!(source.balance().orchard_available > 0);
-    assert_eq!(source.balance().ironwood_available, 0);
     for w in [&mut source, &mut recipient] {
         extend(w, nu6_3 + 1);
     }
+    assert!(source.balance().orchard_available > 0);
+    assert_eq!(source.balance().ironwood_available, 0);
     // Someone else's Ironwood activity: the pool the payment will use is now
     // nonempty but holds no note of either wallet, as on mainnet.
     for w in [&mut source, &mut recipient] {
@@ -2098,6 +2108,9 @@ fn post_nu6_3_payments_use_ironwood_and_ironwood_notes_can_be_spent() {
     assert!(paid.ironwood_bundle().is_some());
     source.apply_mined_raw_tx(&payment, 1).unwrap();
     recipient.apply_mined_raw_tx(&payment, 1).unwrap();
+    // The MIN-policy anchor trails the tip by one block.
+    let next = recipient.next_height();
+    extend(&mut recipient, next);
     assert_eq!(recipient.balance().ironwood_available, 50_000);
 
     // The received Ironwood note funds a send of its own.
@@ -2158,7 +2171,11 @@ fn future_subtree_roots_cannot_move_scanned_anchor() {
         .as_mut()
         .unwrap()
         .orchard_commitment_tree_size = actual_size as u32;
-    w.apply_compact_blocks_blob(&super::super::encode_one(&empty))
+    // The MIN-policy anchor trails the tip by one block. The second block
+    // keeps that anchor at the checkpoint applied after the subtree roots.
+    let mut next = empty_block(empty.height + 1, empty.hash.clone());
+    next.chain_metadata = empty.chain_metadata.clone();
+    w.apply_compact_blocks_blob(&super::super::encode_delimited([empty, next]))
         .unwrap();
     // Force the snapshot reload path, where all downloaded roots are seeded
     // before retained note-bearing leaves are replayed.
@@ -2168,7 +2185,7 @@ fn future_subtree_roots_cannot_move_scanned_anchor() {
         .get_target_and_anchor_heights(std::num::NonZeroU32::MIN)
         .unwrap()
         .unwrap();
-    assert_eq!(u32::from(anchor), w.scanned_height);
+    assert_eq!(u32::from(anchor), w.scanned_height - 1);
     assert_eq!(
         w.orchard_tree
             .store()
@@ -2582,6 +2599,9 @@ fn funded_wallet() -> (WebWallet, u64) {
     prepare_shield(&mut w);
     let shield = w.prove_shield(REGTEST_FAUCET_MNEMONIC, 1).unwrap();
     w.apply_mined_raw_tx(&shield, 1).unwrap();
+    // The spend anchor trails the tip by one block under the MIN policy.
+    let next = w.next_height();
+    extend_empty(&mut w, next);
     let funded = w.balance().ironwood_available;
     assert!(funded > 0);
     (w, funded)
@@ -2984,6 +3004,9 @@ fn hardware_send_round_trip_full_pczt() {
     // Recorded as our pending send, and it mines like any other.
     assert!(w.history_matching(5, None, Some(&done.txid)).len() == 1);
     w.apply_mined_raw_tx(&raw, 2).unwrap();
+    // The MIN-policy anchor trails the tip by one block.
+    let next = w.next_height();
+    extend_empty(&mut w, next);
     assert!(w.balance().ironwood_available > 0, "change came back");
 }
 
@@ -3453,6 +3476,9 @@ fn explicit_transparent_send_proves_exact_output_with_only_shielded_inputs() {
         let txid = tx.txid().to_string();
         assert_eq!(w.history_matching(1, None, Some(&txid)).len(), 1);
         w.apply_mined_raw_tx(&raw, 2).unwrap();
+        // The MIN-policy anchor trails the tip by one block.
+        let next = w.next_height();
+        extend_empty(&mut w, next);
         assert_eq!(
             w.balance().ironwood_available,
             expected_change,
@@ -3837,11 +3863,20 @@ fn view_only_wallet_with_ironwood_note(ufvk: &str) -> (WebWallet, WebWallet) {
     let shield = source.prove_shield(REGTEST_FAUCET_MNEMONIC, 1).unwrap();
     source.apply_mined_raw_tx(&shield, 1).unwrap();
     w.apply_mined_raw_tx(&shield, 1).unwrap();
+    // The MIN-policy anchor trails the tip by one block.
+    let next_block = |source: &mut WebWallet, w: &mut WebWallet| {
+        for wallet in [source, w] {
+            let next = wallet.next_height();
+            extend_empty(wallet, next);
+        }
+    };
+    next_block(&mut source, &mut w);
     let payment = source
         .prove_send(REGTEST_FAUCET_MNEMONIC, w.unified_address(), "0.5", None)
         .unwrap();
     source.apply_mined_raw_tx(&payment, 2).unwrap();
     w.apply_mined_raw_tx(&payment, 2).unwrap();
+    next_block(&mut source, &mut w);
     assert_eq!(w.balance().ironwood_available, 50_000_000);
     (w, source)
 }
@@ -3919,6 +3954,9 @@ fn orchard_only_ufvk_wallet_sends_to_a_transparent_address_with_its_phrase() {
     let change = 50_000_000 - 10_000_000 - fee;
     assert_eq!(w.balance().total_pending, change);
     w.apply_mined_raw_tx(&raw, 3).unwrap();
+    // The MIN-policy anchor trails the tip by one block.
+    let next = w.next_height();
+    extend_empty(&mut w, next);
     assert_eq!(
         w.balance().ironwood_available,
         change,

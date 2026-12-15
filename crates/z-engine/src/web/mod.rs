@@ -471,6 +471,16 @@ mod tests {
             .unwrap_or_else(|e| panic!("mine pending shield: {e}"));
         assert_eq!(mined.height, start + 2);
         assert!(w.cached_scan_keys.is_some());
+        let hist = w.history(5);
+        assert_eq!(hist[0].status(), "mined");
+        assert_eq!(hist[0].mined_height, Some(start + 2));
+        assert_eq!(hist[0].block_time, Some(1_700_000_000));
+        assert_eq!(hist[0].confirmations, Some(1));
+        // The MIN-policy anchor trails the tip by one block, so the change
+        // becomes spendable once the next block is scanned.
+        let tip_hash = from_hex(w.hash_at(start + 2).unwrap()).unwrap();
+        w.apply_compact_block(&empty_block((start + 3).into(), tip_hash).encode_to_vec())
+            .unwrap();
         let after = w.balance();
         assert!(
             after.ironwood_available >= pending_ironwood,
@@ -480,13 +490,8 @@ mod tests {
         );
         assert_eq!(
             after.ironwood_pending, 0,
-            "pending ironwood should clear once the compact block is applied"
+            "pending ironwood should clear once the change is below the anchor"
         );
-        let hist = w.history(5);
-        assert_eq!(hist[0].status(), "mined");
-        assert_eq!(hist[0].mined_height, Some(start + 2));
-        assert_eq!(hist[0].block_time, Some(1_700_000_000));
-        assert_eq!(hist[0].confirmations, Some(1));
     }
 
     #[test]

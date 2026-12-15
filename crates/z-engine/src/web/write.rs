@@ -279,12 +279,16 @@ impl InputSource for WebWallet {
         // notes behind; offered to the greedy selector, they come back as dust
         // and excluding them adds no value, so it reports insufficient funds.
         let min_value = u64::from(zcash_primitives::transaction::fees::zip317::MARGINAL_FEE);
+        // Like the SQLite wallet, select only notes mined at or below the
+        // anchor depth; a later note has no witness at the spend anchor.
+        let anchor = u32::from(confirmations_policy.anchor_height(target_height));
         let mut chosen: Vec<&StoredNote> = self
             .spend_notes
             .iter()
             .filter(|n| {
                 !n.spent
                     && n.value_zat > min_value
+                    && n.mined_height <= anchor
                     && !exclude.contains(&n.id)
                     && sources.contains(&Self::pool_of(n))
                     && Self::confirmations_ok(n, target_height, confirmations_policy)
@@ -838,7 +842,11 @@ impl WalletRead for WebWallet {
             return Ok(None);
         }
         let target = TargetHeight::from(tip.saturating_add(1));
-        let maximum = target.saturating_sub(u32::from(min_confirmations));
+        // The rc.2 contract and the SQLite wallet put the anchor at or below
+        // `target_height - 1 - min_confirmations`.
+        let maximum = target
+            .saturating_sub(1)
+            .saturating_sub(u32::from(min_confirmations));
         Ok(self
             .spend_anchor_height(maximum)
             .map(|anchor| (target, anchor)))
